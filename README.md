@@ -1,16 +1,36 @@
-# React + Vite
+# PeerBros
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Agency website for PeerBros, featuring client case studies, service breakdowns, and an AI-powered lead qualification chat.
 
-Currently, two official plugins are available:
+**Live:** https://peerbros.com
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+---
 
-## React Compiler
+## Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Frontend:** React 19, Vite, Tailwind CSS
+- **Motion & 3D:** Three.js (@react-three/fiber, @react-three/drei), GSAP ScrollTrigger, Lenis smooth scroll
+- **Backend & Database:** Convex (real-time database and serverless functions)
+- **APIs:** Google Gemini API, Groq SDK, Resend
+- **Deployment:** Vercel
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Features
+
+- Interactive 3D graphics and custom cursor micro-interactions
+- Scroll-driven animations across portfolio and process sections
+- AI chat widget that qualifies inbound client leads and stores transcripts in Convex
+- Responsive portfolio showcasing web apps, CRMs, and SaaS deliverables
+
+---
+
+## Run Locally
+
+```bash
+git clone https://github.com/Tms119/PeerBros.git
+cd PeerBros
+npm install
+npx convex dev   # starts Convex backend
+npm run dev      # starts Vite dev server
+```
