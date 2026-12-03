@@ -91,7 +91,7 @@ const WorkCTA = () => {
           className="text-white/50 text-base sm:text-lg lg:text-xl max-w-xl mx-auto leading-relaxed mb-10 sm:mb-14"
           style={{ opacity: 0 }}
         >
-          We'd rather build a few things well than rush through a dozen half-baked sites.
+          We'd rather build a few things well than rush through a dozen unfinished sites.
           Got a project that actually needs doing? Hit us up.
         </p>
 
@@ -101,7 +101,7 @@ const WorkCTA = () => {
           style={{ opacity: 0 }}
         >
           <MagneticButton
-            href="mailto:peerbros.official@gmail.com"
+            href="mailto:sayem@peerbros.com"
             className="group flex items-center gap-3 px-8 sm:px-10 py-4 sm:py-5 rounded-full bg-white text-black font-bold text-base sm:text-lg hover:bg-accent transition-colors duration-300 interactive-hover w-full sm:w-auto justify-center"
           >
             <span>Let's Talk</span>

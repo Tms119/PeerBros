@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight } from 'lucide-react';
 import PageLoader from './PageLoader';
+
+gsap.registerPlugin(ScrollTrigger);
 
 // Two26-inspired sweeping side ribbon strokes (recolored to PeerBros champagne)
 const LEFT_HERO_PATH =
@@ -20,12 +23,12 @@ const HERO_PILLS = [
     bg: 'bg-[#121216] border-accent/60 text-white',
   },
   {
-    text: 'Built in-house',
+    text: 'Built in house',
     desktopPos: 'top-[42%] -right-4 md:-right-10 rotate-[5deg]',
     bg: 'bg-accent border-accent text-black',
   },
   {
-    text: 'No agency fluff',
+    text: 'Smooth from day one',
     desktopPos: '-bottom-6 left-[2%] md:left-[6%] -rotate-[4deg]',
     bg: 'bg-[#121216] border-white/25 text-accent',
   },
@@ -34,18 +37,20 @@ const HERO_PILLS = [
 const Hero = () => {
   const [loaded, setLoaded] = useState(false);
   const sectionRef = useRef(null);
-  const leftWrapRef = useRef(null);
-  const rightWrapRef = useRef(null);
+  const leftFloatRef = useRef(null);
+  const rightFloatRef = useRef(null);
+  const leftScrollRef = useRef(null);
+  const rightScrollRef = useRef(null);
   const leftPathRef = useRef(null);
   const rightPathRef = useRef(null);
-  const leftGlowPathRef = useRef(null);
-  const rightGlowPathRef = useRef(null);
   const marqueePathRef = useRef(null);
   const textPathRef = useRef(null);
 
-  // Trigger Two26-inspired Hero entrance + organic flowing ribbons right after PageLoader completes
+  // Trigger Hero entrance + Option B (cursor parallax + scroll unwind + smooth float)
   useEffect(() => {
     if (!loaded || !sectionRef.current) return;
+
+    const section = sectionRef.current;
 
     const ctx = gsap.context(() => {
       // 1. Setup side looping SVG strokes
@@ -53,17 +58,6 @@ const Hero = () => {
         if (!path) return;
         const len = path.getTotalLength();
         gsap.set(path, { strokeDasharray: len, strokeDashoffset: len, opacity: 1 });
-      });
-
-      // Setup continuous traveling sheen wave along both ribbons
-      [leftGlowPathRef.current, rightGlowPathRef.current].forEach((glowPath) => {
-        if (!glowPath) return;
-        const len = glowPath.getTotalLength();
-        gsap.set(glowPath, {
-          strokeDasharray: `${len * 0.22} ${len * 0.78}`,
-          strokeDashoffset: len,
-          opacity: 0,
-        });
       });
 
       // 2. Setup curved bottom marquee ribbon draw
@@ -114,53 +108,55 @@ const Hero = () => {
         );
       }
 
-      // Continuous flowing silk-like motion on both side ribbons
-      if (leftWrapRef.current) {
-        gsap.to(leftWrapRef.current, {
-          y: -14,
-          x: 5,
-          rotation: 2.2,
-          scaleY: 1.03,
-          duration: 3.6,
+      // Gentle ambient breathing drift on inner wrappers
+      if (leftFloatRef.current) {
+        gsap.to(leftFloatRef.current, {
+          y: -10,
+          rotation: 1.8,
+          duration: 3.8,
           ease: 'sine.inOut',
           repeat: -1,
           yoyo: true,
         });
       }
-      if (rightWrapRef.current) {
-        gsap.to(rightWrapRef.current, {
-          y: 14,
-          x: -5,
-          rotation: -2.4,
-          scaleY: 0.97,
-          duration: 4.2,
+      if (rightFloatRef.current) {
+        gsap.to(rightFloatRef.current, {
+          y: 10,
+          rotation: -1.8,
+          duration: 4.3,
           ease: 'sine.inOut',
           repeat: -1,
           yoyo: true,
         });
       }
 
-      // Traveling luminous ripple flowing continuously through both ribbons
-      [leftGlowPathRef.current, rightGlowPathRef.current].forEach((glowPath, idx) => {
-        if (!glowPath) return;
-        const len = glowPath.getTotalLength();
-        gsap.to(glowPath, {
-          opacity: 0.85,
-          duration: 0.6,
-          delay: 1.1,
+      // Option B: Scroll-scrubbed unwind/parting as user scrolls down hero
+      if (leftScrollRef.current && rightScrollRef.current) {
+        gsap.to(leftScrollRef.current, {
+          xPercent: -22,
+          y: -48,
+          rotation: -10,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 1.2,
+          },
         });
-        gsap.fromTo(
-          glowPath,
-          { strokeDashoffset: len },
-          {
-            strokeDashoffset: 0,
-            duration: 3.4 + idx * 0.5,
-            ease: 'none',
-            repeat: -1,
-            delay: 0.9,
-          }
-        );
-      });
+        gsap.to(rightScrollRef.current, {
+          xPercent: 22,
+          y: 48,
+          rotation: 10,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 1.2,
+          },
+        });
+      }
 
       // Smooth continuous marquee text along curved SVG path
       if (textPathRef.current) {
@@ -172,7 +168,39 @@ const Hero = () => {
       }
     }, sectionRef);
 
-    return () => ctx.revert();
+    // Option B: Cursor parallax on desktop pointer devices
+    const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+    const handleMouseMove = (e) => {
+      if (isCoarsePointer) return;
+      const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+      const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+
+      if (leftFloatRef.current) {
+        gsap.to(leftFloatRef.current, {
+          x: nx * -18,
+          y: ny * -12,
+          duration: 0.9,
+          ease: 'power3.out',
+          overwrite: 'auto',
+        });
+      }
+      if (rightFloatRef.current) {
+        gsap.to(rightFloatRef.current, {
+          x: nx * 18,
+          y: ny * 12,
+          duration: 0.9,
+          ease: 'power3.out',
+          overwrite: 'auto',
+        });
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      ctx.revert();
+    };
   }, [loaded]);
 
   const marqueeLoopText =
@@ -201,54 +229,55 @@ const Hero = () => {
           style={{ background: 'radial-gradient(ellipse at center, #c0a080 0%, transparent 70%)' }}
         />
 
-        {/* Two26-Inspired Sweeping Left & Right SVG Ribbons (Responsive Desktop + Mobile) */}
+        {/* Option B: Responsive Sweeping Left & Right Ribbons (Cursor Parallax + Scroll Unwind) */}
         <div
-          ref={leftWrapRef}
+          ref={leftScrollRef}
           className="pointer-events-none absolute left-[-26px] sm:left-[-20px] lg:left-0 top-[10%] sm:top-[14%] w-[86px] sm:w-[140px] lg:w-[210px] z-[2] opacity-55 md:opacity-85 will-change-transform"
         >
-          <svg viewBox="0 0 229 599" fill="none" className="w-full h-auto overflow-visible" aria-hidden="true">
-            <path
-              ref={leftPathRef}
-              d={LEFT_HERO_PATH}
-              stroke="#c0a080"
-              strokeWidth="22"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              ref={leftGlowPathRef}
-              d={LEFT_HERO_PATH}
-              stroke="#f2dec4"
-              strokeWidth="22"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ filter: 'drop-shadow(0 0 12px rgba(242,222,196,0.55))' }}
-            />
-          </svg>
+          <div ref={leftFloatRef} className="w-full will-change-transform">
+            <svg viewBox="0 0 229 599" fill="none" className="w-full h-auto overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id="left-ribbon-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#8c6f53" />
+                  <stop offset="50%" stopColor="#d8be9e" />
+                  <stop offset="100%" stopColor="#a98866" />
+                </linearGradient>
+              </defs>
+              <path
+                ref={leftPathRef}
+                d={LEFT_HERO_PATH}
+                stroke="url(#left-ribbon-grad)"
+                strokeWidth="22"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
         </div>
+
         <div
-          ref={rightWrapRef}
+          ref={rightScrollRef}
           className="pointer-events-none absolute right-[-28px] sm:right-[-24px] lg:right-0 top-[15%] sm:top-[18%] w-[96px] sm:w-[165px] lg:w-[270px] z-[2] opacity-55 md:opacity-85 will-change-transform"
         >
-          <svg viewBox="0 0 354 487" fill="none" className="w-full h-auto overflow-visible" aria-hidden="true">
-            <path
-              ref={rightPathRef}
-              d={RIGHT_HERO_PATH}
-              stroke="#c0a080"
-              strokeWidth="24"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              ref={rightGlowPathRef}
-              d={RIGHT_HERO_PATH}
-              stroke="#f2dec4"
-              strokeWidth="24"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ filter: 'drop-shadow(0 0 12px rgba(242,222,196,0.55))' }}
-            />
-          </svg>
+          <div ref={rightFloatRef} className="w-full will-change-transform">
+            <svg viewBox="0 0 354 487" fill="none" className="w-full h-auto overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id="right-ribbon-grad" x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#8c6f53" />
+                  <stop offset="50%" stopColor="#d8be9e" />
+                  <stop offset="100%" stopColor="#a98866" />
+                </linearGradient>
+              </defs>
+              <path
+                ref={rightPathRef}
+                d={RIGHT_HERO_PATH}
+                stroke="url(#right-ribbon-grad)"
+                strokeWidth="24"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
         </div>
 
         {/* Spacer top */}
@@ -297,7 +326,7 @@ const Hero = () => {
 
             <div className="flex flex-wrap items-center justify-center gap-3.5">
               <a
-                href="mailto:peerbros.official@gmail.com"
+                href="mailto:sayem@peerbros.com"
                 className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-white text-black font-bold text-xs sm:text-sm uppercase tracking-wider hover:bg-accent transition-colors duration-300"
               >
                 <span>Book a Call</span>

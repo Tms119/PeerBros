@@ -30,7 +30,7 @@ const services = [
     title: 'Custom Apps & CRM',
     description:
       'Portals, dashboards, and internal tools built around how your team actually works, not some template you have to fight with.',
-    tag: 'Full-Stack Software',
+    tag: 'Full Stack Software',
     Icon: Layers,
   },
   {
@@ -38,7 +38,7 @@ const services = [
     tab: 'AUTOMATION',
     title: 'Business Automation',
     description:
-      "AI agents and backend setups that handle the boring daily tasks so your team isn't stuck copy-pasting all week.",
+      "AI agents and backend setups that handle the boring daily tasks so your team isn't stuck copying and pasting all week.",
     tag: 'AI & Workflows',
     Icon: Cpu,
   },
@@ -256,7 +256,7 @@ const Services = () => {
                 Four things we actually build for clients, no agency fluff or bloated retainers.
               </p>
               <a
-                href="mailto:peerbros.official@gmail.com"
+                href="mailto:sayem@peerbros.com"
                 className="pointer-events-auto inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full bg-white text-black font-bold text-xs uppercase tracking-wider hover:bg-accent transition-colors duration-300"
               >
                 <span>Book a Call</span>

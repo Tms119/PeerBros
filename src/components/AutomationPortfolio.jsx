@@ -23,7 +23,7 @@ const products = [
     trigger: 'Ops Events',
     output: 'Handled Automatically',
     description:
-      'We set up OpenClaw.ai inside your actual stack with proper permissions and human check-ins right where you want them.',
+      'We set up OpenClaw.ai inside your actual stack with proper permissions and human check ins right where you want them.',
     stats: ['24/7 Uptime', 'Custom Workflows'],
     roi: 'Runs the boring ops without you hiring three more coordinators.',
     Icon: BrainCircuit,
@@ -36,8 +36,8 @@ const products = [
     output: 'Booked Calendar Slot',
     description:
       'Picks up chats and calls day or night, checks your live calendar, books the call, and sends the reminder text.',
-    stats: ['Sub-Second Reply', 'Instant Booking'],
-    roi: 'Stops late-night leads from bouncing and saves roughly $48K/yr in front-desk overhead.',
+    stats: ['Sub Second Reply', 'Instant Booking'],
+    roi: 'Stops late night leads from bouncing and saves roughly $48K/yr in front desk overhead.',
     Icon: CalendarClock,
   },
   {
@@ -47,9 +47,9 @@ const products = [
     trigger: 'Target List',
     output: 'Warm Replies',
     description:
-      'Looks up each lead, writes an opener that actually sounds like a human read their site, and handles the follow-up thread.',
+      'Looks up each lead, writes an opener that actually sounds like a human read their site, and handles the follow up thread.',
     stats: ['Custom First Lines', '100 emails / hr'],
-    roi: 'Hits ~79.5% open rates vs the usual 21% spray-and-pray average.',
+    roi: 'Hits ~79.5% open rates vs the usual 21% bulk blast average.',
     Icon: Mail,
   },
   {
@@ -72,14 +72,14 @@ const products = [
     output: 'Workspace Live',
     description:
       'Once a client signs, their contract, welcome email, starter tasks, and kickoff invite go out on their own.',
-    stats: ['2-Min Setup', 'Auto Checklists'],
-    roi: 'Clients get onboarded properly right away while you skip all the copy-paste admin.',
+    stats: ['2 Min Setup', 'Auto Checklists'],
+    roi: 'Clients get onboarded properly right away while you skip all the manual admin.',
     Icon: UserPlus,
   },
   {
     id: '06',
     name: 'Invoice Agent',
-    subtitle: 'Billing & Follow-Up',
+    subtitle: 'Billing & Follow Up',
     trigger: 'Due Milestone',
     output: 'Invoice Settled',
     description:
@@ -382,7 +382,7 @@ const AutomationPortfolio = () => {
                     ))}
                   </div>
                   <a
-                    href="mailto:peerbros.official@gmail.com"
+                    href="mailto:sayem@peerbros.com"
                     className="font-mono text-xs uppercase tracking-widest text-accent hover:text-white transition-colors"
                   >
                     Deploy This Engine →

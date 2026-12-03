@@ -11,12 +11,12 @@ const leaders = [
     name: 'Mohammad Sayem',
     role: 'CEO & CTO',
     badge: '6+ Years in Industry',
-    bio: 'Founder of PeerBros and OutreachOS. Spent over 6 years building SaaS products, browser extensions, online stores, and AI automation systems from scratch.',
-    note: 'Leads system architecture, product UX, and hands-on engineering.',
+    bio: 'Founder of PeerBros and OutreachOS. Built multiple businesses over 6+ years and previously worked at two multi billion dollar international companies, building SaaS tools, stores, and AI automation systems.',
+    note: 'Leads team, system architecture, product UX, hands on engineering, and acquisition.',
     highlights: [
       { label: 'Management & Infra', Icon: Layers },
       { label: 'Creator · OutreachOS', href: 'https://outreachos.tech', Icon: Rocket },
-      { label: 'Full-Stack & AI Code', Icon: Code2 },
+      { label: 'Full Stack & Acquisition', Icon: Code2 },
     ],
   },
   {

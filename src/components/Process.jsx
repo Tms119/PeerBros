@@ -35,7 +35,7 @@ const steps = [
     metric: 'Going Live',
     pct: 100,
     description:
-      'We push it live, walk your team through everything without making them read a 40-page doc, and stick around while traffic ramps up.',
+      'We push it live, walk your team through everything without making them read a 40 page doc, and stick around while traffic ramps up.',
   },
 ];
 

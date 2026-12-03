@@ -5,7 +5,7 @@ export const projects = [
     category: 'SaaS Platform',
     tagline: "We built the backend grind so your sales team doesn't have to.",
     description:
-      'OutreachOS handles cold sequences, multichannel follow-ups, and CRM syncing without someone babysitting spreadsheets all day. Your team just steps in when a lead is actually ready to talk.',
+      'OutreachOS handles cold sequences, multichannel follow ups, and CRM syncing without someone babysitting spreadsheets all day. Your team just steps in when a lead is actually ready to talk.',
     url: 'https://outreachos.tech',
     accent: '#7C6FE0',
     accentRgb: '124, 111, 224',
@@ -87,7 +87,7 @@ export const projects = [
     accentRgb: '16, 185, 129',
     features: [
       'Full print & gift catalog',
-      'One-tap WhatsApp quotes',
+      'Instant WhatsApp quotes',
       'Custom admin & CMS studio',
       'Exhibitions & merch pages',
     ],
