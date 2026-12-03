@@ -6,7 +6,7 @@ import WorkHero from './WorkHero';
 import WorkMarquee from './WorkMarquee';
 import ProjectsGallery from './ProjectsGallery';
 import WorkCTA from './WorkCTA';
-import WorkLoadingScreen from './WorkLoadingScreen';
+import PageLoader from '../PageLoader';
 import { CustomCursor } from '../MicroInteractions';
 import Navbar from '../Navbar';
 import Footer from '../Footer';
@@ -66,7 +66,7 @@ const WorkPage = () => {
 
   return (
     <div ref={pageRef} className="relative bg-background text-foreground overflow-x-hidden min-h-screen selection:bg-accent/30 selection:text-accent">
-      <WorkLoadingScreen onComplete={handleLoadComplete} />
+      {!loaded && <PageLoader subtitle="/ WORK" onComplete={handleLoadComplete} />}
       <CustomCursor />
       <ScrollToTop />
       <div className="noise-overlay pointer-events-none z-[100]" />

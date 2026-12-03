@@ -239,14 +239,11 @@ const WorkHero = ({ ready }) => {
       </div>
 
       {/* Corner decorations */}
-      <div className="hidden md:block absolute top-8 left-8 text-white/10 font-mono text-xs">
-        portfolio.peerbros.com
-      </div>
-      <div className="hidden md:block absolute top-8 right-8 text-white/10 font-mono text-xs">
-        {new Date().getFullYear()}
-      </div>
       <div className="hidden md:block absolute bottom-8 left-8 text-white/10 font-mono text-xs">
         RECENT WORK
+      </div>
+      <div className="hidden md:block absolute bottom-8 right-8 text-white/10 font-mono text-xs">
+        {new Date().getFullYear()}
       </div>
     </section>
   );

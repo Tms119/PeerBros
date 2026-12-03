@@ -1,52 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-
-// --- 1. THE LOCOMOTIVE-STYLE SNAP PRELOADER ---
-const Preloader = ({ onComplete }) => {
-    const containerRef = useRef(null);
-    const textRef = useRef(null);
-
-    useEffect(() => {
-        if (!containerRef.current) return;
-        let ctx = gsap.context(() => {
-            const tl = gsap.timeline({
-                onComplete: () => {
-                    gsap.to(containerRef.current, {
-                        yPercent: -100,
-                        duration: 0.8,
-                        ease: "power4.inOut",
-                        onComplete
-                    });
-                }
-            });
-
-            tl.to(textRef.current, {
-                opacity: 1,
-                duration: 1.0,
-                ease: "power3.inOut"
-            })
-                .to(textRef.current, {
-                    opacity: 0,
-                    duration: 0.8,
-                    delay: 1.5,
-                    ease: "power2.inOut"
-                });
-        }, containerRef);
-        return () => ctx.revert();
-    }, [onComplete]);
-
-    return (
-        <div ref={containerRef} className="fixed inset-0 z-[9999] bg-[#050505] flex flex-col items-center justify-center text-white origin-bottom">
-            <div ref={textRef} className="opacity-0 flex flex-col items-center gap-4">
-                <div className="text-3xl font-display font-medium tracking-tighter">PEERBROS®</div>
-                <div className="w-12 h-[1px] bg-white/20"></div>
-                <div className="font-mono text-[10px] tracking-[0.4em] text-white/40 uppercase">
-                    Loading Experience
-                </div>
-            </div>
-        </div>
-    );
-};
+import PageLoader from './PageLoader';
 
 // --- 2. AMBIENT DEPTH ENGINE (Phase 14 Pure DOM Background) ---
 const AmbientDepthEngine = () => {
@@ -119,7 +73,7 @@ const Hero = () => {
 
     return (
         <>
-            {!loaded && <Preloader onComplete={() => setLoaded(true)} />}
+            {!loaded && <PageLoader onComplete={() => setLoaded(true)} />}
 
             {/* Standard 100svh Hero (No Scroll Scrubbing/Rig needed) */}
             <section id="home" ref={containerRef} className="relative h-[100svh] w-full bg-[#020202] overflow-hidden flex flex-col justify-center items-center perspective-[2000px] md:cursor-none">

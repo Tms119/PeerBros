@@ -8,6 +8,8 @@ const Navbar = () => {
     const menuRef = useRef(null);
     const linkRefs = useRef([]);  // Direct refs — no DOM query
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const location = useLocation();
+    const isHome = location.pathname === '/';
 
     // Initial Navbar animation
     useEffect(() => {
@@ -63,16 +65,25 @@ const Navbar = () => {
     return (
         <>
             <nav ref={navRef} className="fixed top-0 left-0 right-0 z-[60] px-6 py-4 flex justify-between items-center md:mix-blend-difference bg-gradient-to-b from-black/80 to-transparent">
-                <a href="#home" className="text-2xl font-display font-bold tracking-tighter text-white hover:text-white/80 transition-colors z-[70] relative">
+                <Link
+                    to="/"
+                    onClick={() => {
+                        setIsMenuOpen(false);
+                        if (isHome) {
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
+                    }}
+                    className="text-2xl font-display font-bold tracking-tighter text-white hover:text-white/80 transition-colors z-[70] relative"
+                >
                     PEER<span className="text-accent">BROS</span>
-                </a>
+                </Link>
 
                 {/* Desktop Menu */}
                 <div className="hidden md:flex items-center space-x-8 text-sm font-medium text-white/70">
-                    <a href="#services" className="hover:text-accent transition-colors">Services</a>
-                    <a href="#automation" className="hover:text-accent transition-colors">Automation</a>
+                    <a href={isHome ? '#services' : '/#services'} className="hover:text-accent transition-colors">Services</a>
+                    <a href={isHome ? '#automation' : '/#automation'} className="hover:text-accent transition-colors">Automation</a>
                     <Link to="/work" className="hover:text-accent transition-colors font-medium">Work</Link>
-                    <a href="#team" className="hover:text-accent transition-colors">Team</a>
+                    <a href={isHome ? '#team' : '/#team'} className="hover:text-accent transition-colors">Team</a>
                     <a href="mailto:peerbros.official@gmail.com" className="px-5 py-2.5 rounded-full bg-white text-black hover:bg-accent transition-colors font-semibold">
                         Book a Call
                     </a>
@@ -103,7 +114,7 @@ const Navbar = () => {
 
                     {/* Direct refs on each link — no global DOM query */}
                     <a
-                        href="#services"
+                        href={isHome ? '#services' : '/#services'}
                         ref={el => linkRefs.current[0] = el}
                         onClick={handleLinkClick}
                         className="text-5xl font-display font-medium text-white w-full text-center py-6 border-b border-white/[0.05] opacity-0"
@@ -117,7 +128,7 @@ const Navbar = () => {
                     >Work</Link>
 
                     <a
-                        href="#team"
+                        href={isHome ? '#team' : '/#team'}
                         ref={el => linkRefs.current[2] = el}
                         onClick={handleLinkClick}
                         className="text-5xl font-display font-medium text-white w-full text-center py-6 mb-8 opacity-0"
