@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { MagneticButton } from '../MicroInteractions';
-import { ArrowRight } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -97,26 +97,24 @@ const WorkCTA = () => {
 
         <div
           ref={btnRef}
-          className="flex flex-col sm:flex-row items-center justify-center gap-4"
+          className="flex flex-wrap items-center justify-center gap-3.5"
           style={{ opacity: 0 }}
         >
-          <MagneticButton
+          <a
             href="mailto:sayem@peerbros.com"
-            className="group flex items-center gap-3 px-8 sm:px-10 py-4 sm:py-5 rounded-full bg-white text-black font-bold text-base sm:text-lg hover:bg-accent transition-colors duration-300 interactive-hover w-full sm:w-auto justify-center"
+            className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-white text-black font-bold text-xs sm:text-sm uppercase tracking-wider hover:bg-accent transition-colors duration-300"
           >
-            <span>Let's Talk</span>
-            <ArrowRight
-              size={18}
-              className="group-hover:translate-x-1 transition-transform duration-300"
-            />
-          </MagneticButton>
+            <span>Book a Call</span>
+            <span className="w-2 h-2 rounded-full bg-black" />
+          </a>
 
-          <MagneticButton
-            href="/"
-            className="flex items-center gap-2 px-8 sm:px-10 py-4 sm:py-5 rounded-full border border-white/20 text-white/70 font-medium text-base sm:text-lg hover:border-accent/60 hover:text-white transition-colors duration-300 interactive-hover w-full sm:w-auto justify-center"
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-accent/45 bg-accent/10 text-accent font-mono text-xs sm:text-sm uppercase tracking-wider hover:bg-accent hover:text-black transition-colors duration-300"
           >
-            ← Back to Home
-          </MagneticButton>
+            <ArrowLeft size={15} />
+            <span>Back to Home</span>
+          </Link>
         </div>
       </div>
     </section>

@@ -15,7 +15,6 @@ const Philosophy = lazy(() => import('./components/Philosophy'));
 const Testimonials = lazy(() => import('./components/Testimonials'));
 const Team = lazy(() => import('./components/Team'));
 const Process = lazy(() => import('./components/Process'));
-const Stats = lazy(() => import('./components/Stats'));
 const Footer = lazy(() => import('./components/Footer'));
 const WorkPage = lazy(() => import('./components/work/WorkPage'));
 const ChatWidget = lazy(() => import('./components/chat/ChatWidget'));
@@ -93,7 +92,6 @@ function HomePage() {
           <Services />
           <Process />
           <AutomationPortfolio />
-          <Stats />
           <Philosophy />
           <Testimonials />
           <Team />

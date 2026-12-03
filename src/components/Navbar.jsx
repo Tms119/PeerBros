@@ -84,8 +84,12 @@ const Navbar = () => {
                     <a href={isHome ? '#automation' : '/#automation'} className="hover:text-accent transition-colors">Automation</a>
                     <Link to="/work" className="hover:text-accent transition-colors font-medium">Work</Link>
                     <a href={isHome ? '#team' : '/#team'} className="hover:text-accent transition-colors">Team</a>
-                    <a href="mailto:sayem@peerbros.com" className="px-5 py-2.5 rounded-full bg-white text-black hover:bg-accent transition-colors font-semibold">
-                        Book a Call
+                    <a
+                        href="mailto:sayem@peerbros.com"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-black font-bold text-xs uppercase tracking-wider hover:bg-accent transition-colors duration-300"
+                    >
+                        <span>Book a Call</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-black" />
                     </a>
                 </div>
 
@@ -137,10 +141,11 @@ const Navbar = () => {
                     <div ref={el => linkRefs.current[3] = el} className="w-full opacity-0">
                         <a
                             href="mailto:sayem@peerbros.com"
-                            className="block w-full py-5 rounded-full bg-white text-black font-bold text-xl shadow-[0_0_30px_rgba(255,255,255,0.1)] text-center"
+                            className="inline-flex items-center justify-center gap-2.5 w-full py-4 rounded-full bg-white text-black font-bold text-sm uppercase tracking-wider hover:bg-accent transition-colors duration-300 shadow-[0_0_30px_rgba(255,255,255,0.1)]"
                             onClick={handleLinkClick}
                         >
-                            Book a Call
+                            <span>Book a Call</span>
+                            <span className="w-2 h-2 rounded-full bg-black" />
                         </a>
                     </div>
                 </div>
