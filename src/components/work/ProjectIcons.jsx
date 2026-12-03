@@ -60,17 +60,7 @@ export const ProjectEmblem = ({ projectId }) => {
         </svg>
       );
 
-    case '05': // Trixxware — digital bolt / instant drop badge
-      return (
-        <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
-          <rect x="6" y="6" width="52" height="52" rx="14" fill="#141416" stroke="#c0a080" strokeWidth="2.5" />
-          <path d="M35 13L19 35H31L28 51L45 28H33L35 13Z" fill="#c0a080" stroke="#0a0a0a" strokeWidth="1.5" strokeLinejoin="round">
-            <animate attributeName="opacity" values="1;0.65;1" dur="1.6s" repeatCount="indefinite" />
-          </path>
-        </svg>
-      );
-
-    case '06': // Dar Al Najah — spinning print swatch / registration mark
+    case '05': // Dar Al Najah — spinning print swatch / registration mark
     default:
       return (
         <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">

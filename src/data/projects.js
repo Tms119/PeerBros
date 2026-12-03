@@ -77,25 +77,6 @@ export const projects = [
   },
   {
     id: '05',
-    name: 'Trixxware',
-    category: 'Digital Storefront',
-    tagline: 'Buy it, download it, and get going without waiting around.',
-    description:
-      'Trixxware runs a busy digital store and community forum under one roof. After checkout, accounts upgrade automatically, status pages stay live, and Discord support is right there if anyone gets stuck.',
-    url: 'https://trixxware.com',
-    accent: '#06B6D4',
-    accentRgb: '6, 182, 212',
-    features: [
-      'Instant automated delivery',
-      'Live product status page',
-      'Auto account upgrades',
-      'Discord & live chat support',
-    ],
-    tech: ['IPS Commerce', 'JavaScript', 'Cloudflare', 'Discord API'],
-    category_icon: 'Gamepad2',
-  },
-  {
-    id: '06',
     name: 'Dar Al Najah',
     category: 'Print & Branding Platform',
     tagline: 'Hundreds of custom print products, one WhatsApp message away.',
