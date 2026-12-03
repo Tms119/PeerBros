@@ -54,7 +54,7 @@ const ScrollToTop = () => {
             ref={btnRef}
             onClick={handleClick}
             aria-label="Scroll to top"
-            className="fixed bottom-8 right-8 z-[9980] group flex items-center justify-center"
+            className="fixed bottom-24 right-7 z-[9980] group flex items-center justify-center"
             style={{ opacity: 0, transform: 'scale(0.6)', width: size, height: size }}
         >
             {/* Progress ring SVG */}

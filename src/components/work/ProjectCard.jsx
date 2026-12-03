@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ExternalLink, ArrowRight, Zap, ShoppingCart, TrendingUp, Globe, Package, Lock } from 'lucide-react';
+import { ExternalLink, ArrowRight, Zap, ShoppingCart, TrendingUp, Globe, Package, Lock, Gamepad2, Printer } from 'lucide-react';
 import { MagneticButton } from '../MicroInteractions';
 
 const IconMap = {
@@ -10,6 +10,8 @@ const IconMap = {
   Globe,
   Package,
   Lock,
+  Gamepad2,
+  Printer,
 };
 
 

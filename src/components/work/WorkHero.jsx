@@ -214,7 +214,7 @@ const WorkHero = ({ ready }) => {
             className="text-[6.5vw] sm:text-[4.5vw] md:text-[3.5vw] lg:text-[3vw] font-display font-light text-white/30 tracking-wider uppercase leading-none will-change-transform"
             style={{ opacity: 0 }}
           >
-            Speaks for Itself
+            Just Real Builds
           </p>
         </div>
 
@@ -224,7 +224,7 @@ const WorkHero = ({ ready }) => {
           className="text-white/50 text-sm sm:text-base md:text-lg font-light max-w-md mx-auto leading-relaxed px-4"
           style={{ opacity: 0 }}
         >
-          A selection of our recent work, across industries, built to perform.
+          Client sites, stores, and web apps we've put together lately. Click around and see how they actually work.
         </p>
 
         {/* Scroll cue */}

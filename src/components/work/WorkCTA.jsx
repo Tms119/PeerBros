@@ -91,8 +91,8 @@ const WorkCTA = () => {
           className="text-white/50 text-base sm:text-lg lg:text-xl max-w-xl mx-auto leading-relaxed mb-10 sm:mb-14"
           style={{ opacity: 0 }}
         >
-          We don't take every project. We take the right ones and build them properly.
-          If you want your name on this page, let's talk.
+          We'd rather build a few things well than rush through a dozen half-baked sites.
+          Got a project that actually needs doing? Hit us up.
         </p>
 
         <div
