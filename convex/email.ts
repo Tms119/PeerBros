@@ -91,6 +91,9 @@ export const sendLeadNotification = internalAction({
     `;
 
     try {
+      const visitorEmail = args.contact_email?.trim();
+      const hasValidVisitorEmail = Boolean(visitorEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(visitorEmail));
+
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
@@ -98,8 +101,9 @@ export const sendLeadNotification = internalAction({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: "PeerBros Bot <onboarding@resend.dev>",
+          from: "PeerBros Bot <noreply@peerbros.com>",
           to: ["sayem@peerbros.com"],
+          reply_to: hasValidVisitorEmail ? visitorEmail : "sayem@peerbros.com",
           subject,
           html: htmlBody,
         }),
@@ -165,8 +169,9 @@ export const sendAdminCredentialsEmail = internalAction({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: "PeerBros System <onboarding@resend.dev>",
+          from: "PeerBros <noreply@peerbros.com>",
           to: [args.email],
+          reply_to: "sayem@peerbros.com",
           subject: "PeerBros Admin Credentials",
           html: htmlBody,
         }),
