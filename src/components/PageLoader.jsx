@@ -119,7 +119,7 @@ const PageLoader = ({ onComplete, subtitle = '' }) => {
       }
 
       // 1. Kinetic Logo Reveal Timeline
-      const tl = gsap.timeline({ delay: 0.08 }).timeScale(1.25);
+      const tl = gsap.timeline({ delay: 0.08 });
 
       if (ribbonPath) {
         tl.to(
@@ -178,8 +178,8 @@ const PageLoader = ({ onComplete, subtitle = '' }) => {
       }
 
       // 2. Two-Phase Diagonal Stroke Exit Sequence (Dark -> Champagne -> Reveal)
-      const SWEEP_DURATION = 0.6;
-      const exitStart = '+=0.15';
+      const SWEEP_DURATION = 0.95;
+      const exitStart = '+=0.22';
 
       tl.addLabel('exitStart', exitStart);
 
@@ -191,7 +191,7 @@ const PageLoader = ({ onComplete, subtitle = '' }) => {
           y: 1800,
           x: 900,
           duration: SWEEP_DURATION,
-          ease: 'power2.inOut',
+          ease: 'power3.inOut',
         },
         'exitStart'
       );
@@ -201,10 +201,10 @@ const PageLoader = ({ onComplete, subtitle = '' }) => {
           logoWrap,
           {
             opacity: 0,
-            duration: 0.15,
+            duration: 0.25,
             ease: 'power1.out',
           },
-          `exitStart+=${SWEEP_DURATION * 0.2}`
+          `exitStart+=${SWEEP_DURATION * 0.18}`
         );
       }
 
@@ -216,16 +216,16 @@ const PageLoader = ({ onComplete, subtitle = '' }) => {
           y: 1800,
           x: -900,
           duration: SWEEP_DURATION,
-          ease: 'power2.inOut',
+          ease: 'power3.inOut',
         },
-        `exitStart+=${SWEEP_DURATION * 0.25}`
+        `exitStart+=${SWEEP_DURATION * 0.32}`
       );
 
       tl.call(finishLoader);
     }, loaderRef);
 
     // Hard safety fallback in case GSAP or fonts stall
-    const safetyTimer = setTimeout(finishLoader, 4500);
+    const safetyTimer = setTimeout(finishLoader, 5500);
 
     return () => {
       clearTimeout(safetyTimer);

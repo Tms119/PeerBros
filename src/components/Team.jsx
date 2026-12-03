@@ -14,7 +14,7 @@ const leaders = [
     bio: 'Founder of PeerBros and OutreachOS. Spent over 6 years building SaaS products, browser extensions, online stores, and AI automation systems from scratch.',
     note: 'Leads system architecture, product UX, and hands-on engineering.',
     highlights: [
-      { label: 'Founder · PeerBros', Icon: Layers },
+      { label: 'Management & Infra', Icon: Layers },
       { label: 'Creator · OutreachOS', href: 'https://outreachos.tech', Icon: Rocket },
       { label: 'Full-Stack & AI Code', Icon: Code2 },
     ],
