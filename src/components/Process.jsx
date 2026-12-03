@@ -1,164 +1,258 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const steps = [
-    {
-        number: "01",
-        title: "Discovery & Audit",
-        metric: "Finding Friction",
-        description: "We don't guess. We analyze your current state, find out what's slowing you down, and fix the problems that are costing you money."
-    },
-    {
-        number: "02",
-        title: "Strategic Architecture",
-        metric: "The Blueprint",
-        description: "We plan everything out. From how your brand looks to what software you need (like CRM and AI systems), we design a clear path forward."
-    },
-    {
-        number: "03",
-        title: "Relentless Execution",
-        metric: "Building Engines",
-        description: "Our team works fast to build your systems and website, making sure everything looks perfect and works flawlessly."
-    },
-    {
-        number: "04",
-        title: "Deployment & Scaling",
-        metric: "Infinite Leverage",
-        description: "We launch your systems and show you how to use them. Once everything is running smoothly, we focus on scaling your business."
-    }
+  {
+    number: '01',
+    title: 'Discovery & Audit',
+    metric: 'Finding Friction',
+    pct: 25,
+    description:
+      'First we look through your current setup, ask a bunch of honest questions, and spot where time and good leads are getting lost.',
+  },
+  {
+    number: '02',
+    title: 'System Blueprint',
+    metric: 'The Plan',
+    pct: 50,
+    description:
+      'Before we build anything, we map out the exact screens, CRM flow, and which manual chores an AI workflow can take off your team.',
+  },
+  {
+    number: '03',
+    title: 'Fast Execution',
+    metric: 'Shipping Code',
+    pct: 75,
+    description:
+      'We build in weekly drops you can actually click through, and test every button and webhook before it ever touches a real customer.',
+  },
+  {
+    number: '04',
+    title: 'Launch & Scale',
+    metric: 'Going Live',
+    pct: 100,
+    description:
+      'We push it live, walk your team through everything without making them read a 40-page doc, and stick around while traffic ramps up.',
+  },
 ];
 
+const RADIUS = 112;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
 const Process = () => {
-    const containerRef = useRef(null);
-    const trackRef = useRef(null);
-    const mobileStepsRef = useRef([]);
+  const sectionRef = useRef(null);
+  const stepRefs = useRef([]);
+  const [activeStep, setActiveStep] = useState(0);
 
-    useEffect(() => {
-        if (!containerRef.current || !trackRef.current) return;
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
 
-        const ctx = gsap.context(() => {
-            let mm = gsap.matchMedia();
+    const ctx = gsap.context(() => {
+      stepRefs.current.forEach((el, idx) => {
+        if (!el) return;
 
-            // Desktop Animation
-            mm.add("(min-width: 768px)", () => {
-                const getScrollAmount = () => -(trackRef.current.scrollWidth - window.innerWidth);
+        ScrollTrigger.create({
+          trigger: el,
+          start: 'top 58%',
+          end: 'bottom 42%',
+          onEnter: () => setActiveStep(idx),
+          onEnterBack: () => setActiveStep(idx),
+        });
+      });
 
-                const tween = gsap.to(trackRef.current, {
-                    x: getScrollAmount,
-                    ease: "none"
-                });
+      ScrollTrigger.refresh();
+    }, sectionRef);
 
-                ScrollTrigger.create({
-                    trigger: containerRef.current,
-                    start: "top top",
-                    end: () => `+=${trackRef.current.scrollWidth - window.innerWidth}`,
-                    pin: true,
-                    animation: tween,
-                    scrub: 1,
-                    invalidateOnRefresh: true,
-                });
+    return () => ctx.revert();
+  }, []);
 
-                // Smooth progress line
-                gsap.to("#progress-line", {
-                    scaleX: 1,
-                    ease: "none",
-                    scrollTrigger: {
-                        trigger: containerRef.current,
-                        start: "top top",
-                        end: () => `+=${trackRef.current.scrollWidth - window.innerWidth}`,
-                        scrub: 1,
-                        invalidateOnRefresh: true
-                    }
-                });
-            });
+  const current = steps[activeStep];
+  const strokeDashoffset = CIRCUMFERENCE * (1 - current.pct / 100);
+  const angleRad = ((current.pct / 100) * 360 - 90) * (Math.PI / 180);
+  const markerX = 140 + RADIUS * Math.cos(angleRad);
+  const markerY = 140 + RADIUS * Math.sin(angleRad);
 
-            // Mobile Animation: Draw & Pop
-            mm.add("(max-width: 767px)", () => {
-                mobileStepsRef.current.forEach((stepEl) => {
-                    if (!stepEl) return;
-                    
-                    const line = stepEl.querySelector(".mobile-connecting-line");
-                    const dot = stepEl.querySelector(".mobile-connecting-dot");
-                    const content = stepEl.querySelector(".mobile-content");
+  const jumpToStep = (idx) => {
+    setActiveStep(idx);
+    stepRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
-                    // Set initial states to ensure they exist before animation
-                    gsap.set(line, { scaleY: 0 });
-                    gsap.set(dot, { scale: 0, opacity: 0 });
-                    gsap.set(content, { x: 30, opacity: 0 });
-
-                    const tl = gsap.timeline({
-                        scrollTrigger: {
-                            trigger: stepEl,
-                            start: "top 70%",
-                            toggleActions: "play none none reverse"
-                        }
-                    });
-
-                    tl.to(line, { scaleY: 1, duration: 0.5, ease: "power1.inOut", transformOrigin: "top" })
-                      .to(dot, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, "-=0.1")
-                      .to(content, { x: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, "-=0.1");
-                });
-            });
-
-        }, containerRef);
-        return () => ctx.revert();
-    }, []);
-
-    return (
-        <section ref={containerRef} className="min-h-[100svh] md:h-[100svh] w-full bg-obsidian overflow-hidden flex flex-col justify-center border-y border-white/5 relative py-24 md:py-0">
-            <div className="absolute top-8 md:top-24 left-6 md:left-24 z-50">
-                <h2 className="text-lg md:text-2xl font-mono text-white/30 uppercase tracking-[0.4em]">
-                    The Architecture
-                </h2>
+  return (
+    <section
+      ref={sectionRef}
+      className="relative w-full bg-obsidian border-y border-white/[0.06] py-20 sm:py-28 lg:py-36"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+          {/* Left Sticky Column: Walton-inspired Radial Orbital Ring */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28 flex flex-col items-center lg:items-start text-center lg:text-left">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="h-px w-8 bg-accent/60" />
+              <span className="text-accent font-mono text-xs tracking-[0.35em] uppercase">
+                The Architecture
+              </span>
             </div>
 
-            {/* Horizontal scrolling track on desktop, vertical stack on mobile */}
-            <div ref={trackRef} className="flex flex-col md:flex-row items-start md:items-center md:h-full w-full md:w-max px-6 md:px-[10vw] gap-24 md:gap-32 mt-16 md:mt-0">
-                {steps.map((step, index) => (
-                    <div 
-                        key={index}
-                        ref={el => mobileStepsRef.current[index] = el}
-                        className="flex flex-col justify-center w-full md:w-[60vw] max-w-4xl shrink-0 relative"
-                    >
-                        {/* Background Number */}
-                        <div className="absolute -top-[10%] -left-4 md:-top-20 md:-left-10 text-[6rem] md:text-[25rem] font-display font-medium text-white/5 pointer-events-none select-none z-0 tracking-tighter leading-none">
-                            {step.number}
-                        </div>
+            <h2 className="text-3xl sm:text-5xl font-display font-black text-white uppercase tracking-tighter leading-[0.92] mb-8">
+              How A Project
+              <br />
+              <span className="text-accent">Actually Runs</span>
+            </h2>
 
-                        <div className="relative z-10 pl-8 md:pl-20 md:border-l border-accent/30 py-8 md:py-12">
-                            
-                            {/* Mobile Line & Dot Elements */}
-                            <div className="md:hidden absolute left-0 top-0 bottom-0 w-[2px] bg-white/5">
-                                <div className="mobile-connecting-line w-full h-full bg-accent" />
-                            </div>
-                            <div className="mobile-connecting-dot md:hidden absolute left-[-3px] top-12 w-2 h-2 rounded-full bg-accent shadow-[0_0_10px_rgba(249,115,22,0.8)]" />
+            {/* Radial Orbital Progress Canvas */}
+            <div className="relative w-[240px] h-[240px] sm:w-[280px] sm:h-[280px] flex items-center justify-center mb-8">
+              <svg
+                viewBox="0 0 280 280"
+                className="w-full h-full overflow-visible"
+                aria-hidden="true"
+              >
+                {/* Faint outer dashed orbit */}
+                <circle
+                  cx="140"
+                  cy="140"
+                  r="130"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.05)"
+                  strokeWidth="1"
+                  strokeDasharray="4 6"
+                />
+                {/* Main base track */}
+                <circle
+                  cx="140"
+                  cy="140"
+                  r={RADIUS}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="3"
+                />
+                {/* Active champagne sweep arc */}
+                <circle
+                  cx="140"
+                  cy="140"
+                  r={RADIUS}
+                  fill="none"
+                  stroke="#c0a080"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  strokeDasharray={CIRCUMFERENCE}
+                  strokeDashoffset={strokeDashoffset}
+                  transform="rotate(-90 140 140)"
+                  style={{
+                    transition: 'stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1)',
+                    filter: 'drop-shadow(0 0 8px rgba(192,160,128,0.45))',
+                  }}
+                />
+                {/* Orbital Marker Dot */}
+                <circle
+                  cx={markerX}
+                  cy={markerY}
+                  r="7"
+                  fill="#c0a080"
+                  stroke="#0a0a0a"
+                  strokeWidth="2.5"
+                  style={{
+                    transition: 'cx 0.65s cubic-bezier(0.22, 1, 0.36, 1), cy 0.65s cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                />
+              </svg>
 
-                            <div className="mobile-content flex flex-col justify-center opacity-100 md:opacity-100 md:translate-x-0">
-                                <span className="text-accent font-mono uppercase tracking-[0.3em] text-xs md:text-base mb-4 md:mb-6 block">
-                                    PHASE // {step.metric}
-                                </span>
-                                <h3 className="text-4xl md:text-6xl lg:text-8xl font-display font-bold text-white mb-6 md:mb-8 tracking-tighter leading-[0.9]">
-                                    {step.title}
-                                </h3>
-                                <p className="text-lg md:text-2xl lg:text-3xl text-white/50 font-light leading-relaxed max-w-3xl">
-                                    {step.description}
-                                </p>
-                            </div>
-                        </div>
+              {/* Center Walton-style Pill & Active Phase */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
+                <span className="px-3.5 py-1 rounded-full bg-accent text-black font-mono text-xs font-bold tracking-wider mb-2 shadow-[0_0_20px_rgba(192,160,128,0.35)]">
+                  {current.number} / 04
+                </span>
+                <span className="font-display font-bold text-lg sm:text-xl text-white tracking-tight">
+                  {current.metric}
+                </span>
+                <span className="font-mono text-[11px] text-white/40 mt-1">
+                  {current.pct}% COMPLETE
+                </span>
+              </div>
+            </div>
 
+            {/* Interactive Chapter Pills */}
+            <div className="flex flex-wrap justify-center lg:justify-start gap-2">
+              {steps.map((step, idx) => (
+                <button
+                  key={step.number}
+                  type="button"
+                  onClick={() => jumpToStep(idx)}
+                  className={`px-3.5 py-1.5 rounded-full font-mono text-xs transition-all duration-300 border ${
+                    activeStep === idx
+                      ? 'bg-accent/15 border-accent text-accent'
+                      : 'bg-white/[0.02] border-white/10 text-white/45 hover:text-white/80 hover:border-white/25'
+                  }`}
+                >
+                  {step.number}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Right Column: 4 Progressive Illuminated Chapters */}
+          <div className="lg:col-span-7 flex flex-col gap-6 sm:gap-10">
+            {steps.map((step, idx) => {
+              const isActive = activeStep === idx;
+              return (
+                <div
+                  key={step.number}
+                  ref={(el) => (stepRefs.current[idx] = el)}
+                  onClick={() => setActiveStep(idx)}
+                  className={`group relative rounded-2xl border p-7 sm:p-10 lg:p-12 cursor-pointer transition-all duration-500 ${
+                    isActive
+                      ? 'bg-[#131317] border-accent/50 opacity-100 translate-x-0 shadow-[0_20px_60px_rgba(0,0,0,0.6),0_0_30px_rgba(192,160,128,0.08)]'
+                      : 'bg-[#0b0b0d] border-white/[0.06] opacity-40 hover:opacity-75 lg:translate-x-2'
+                  }`}
+                >
+                  {/* Background Giant Index */}
+                  <span
+                    className={`absolute top-4 right-6 font-display font-black text-6xl sm:text-8xl leading-none tracking-tighter pointer-events-none select-none transition-colors duration-500 ${
+                      isActive ? 'text-accent/15' : 'text-white/[0.04]'
+                    }`}
+                  >
+                    {step.number}
+                  </span>
+
+                  <div className="relative z-10">
+                    <div className="flex items-center gap-3 mb-4">
+                      <span
+                        className={`w-2 h-2 rounded-full transition-colors duration-300 ${
+                          isActive ? 'bg-accent shadow-[0_0_10px_rgba(192,160,128,0.8)]' : 'bg-white/25'
+                        }`}
+                      />
+                      <span className="font-mono text-xs uppercase tracking-[0.3em] text-accent">
+                        Phase {step.number} // {step.metric}
+                      </span>
                     </div>
-                ))}
-            </div>
 
-            {/* Progress Line (Desktop only) */}
-            <div className="hidden md:block absolute bottom-8 md:bottom-24 left-6 md:left-10 right-6 md:right-10 h-[1px] bg-white/10 z-50 overflow-hidden">
-                <div className="h-full bg-accent w-full origin-left scale-x-0" id="progress-line" />
-            </div>
-        </section>
-    );
+                    <h3
+                      className={`text-2xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight leading-none mb-4 transition-colors duration-500 ${
+                        isActive ? 'text-white' : 'text-white/60'
+                      }`}
+                    >
+                      {step.title}
+                    </h3>
+
+                    <p
+                      className={`text-base sm:text-lg lg:text-xl font-light leading-relaxed max-w-2xl transition-colors duration-500 ${
+                        isActive ? 'text-white/75' : 'text-white/35'
+                      }`}
+                    >
+                      {step.description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 };
 
 export default Process;
