@@ -99,7 +99,7 @@ export const sendLeadNotification = internalAction({
         },
         body: JSON.stringify({
           from: "PeerBros Bot <onboarding@resend.dev>",
-          to: ["sayem@peerbros.tech"],
+          to: ["sayem@peerbros.com"],
           subject,
           html: htmlBody,
         }),
