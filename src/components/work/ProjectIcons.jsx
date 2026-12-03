@@ -60,19 +60,7 @@ export const ProjectEmblem = ({ projectId }) => {
         </svg>
       );
 
-    case '05': // RRS Tek — security shield with active scan line
-      return (
-        <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
-          <circle cx="32" cy="32" r="27" fill="#141416" stroke="#c0a080" strokeWidth="2.5" />
-          <path d="M32 14L46 20V32C46 41 39.5 47.5 32 50C24.5 47.5 18 41 18 32V20L32 14Z" fill="#0a0a0a" stroke="#c0a080" strokeWidth="2.5" strokeLinejoin="round" />
-          <line x1="21" y1="26" x2="43" y2="26" stroke="#c0a080" strokeWidth="2.5" strokeLinecap="round">
-            <animate attributeName="y1" values="23;40;23" dur="2.2s" repeatCount="indefinite" />
-            <animate attributeName="y2" values="23;40;23" dur="2.2s" repeatCount="indefinite" />
-          </line>
-        </svg>
-      );
-
-    case '06': // Trixxware — digital bolt / instant drop badge
+    case '05': // Trixxware — digital bolt / instant drop badge
       return (
         <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
           <rect x="6" y="6" width="52" height="52" rx="14" fill="#141416" stroke="#c0a080" strokeWidth="2.5" />
@@ -82,7 +70,7 @@ export const ProjectEmblem = ({ projectId }) => {
         </svg>
       );
 
-    case '07': // Dar Al Najah — spinning print swatch / registration mark
+    case '06': // Dar Al Najah — spinning print swatch / registration mark
     default:
       return (
         <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">

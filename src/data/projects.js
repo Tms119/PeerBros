@@ -77,25 +77,6 @@ export const projects = [
   },
   {
     id: '05',
-    name: 'RRS Tek',
-    category: 'Security & Technology',
-    tagline: 'Security and IT services explained like actual humans run the company.',
-    description:
-      'RRS Tek had the tech chops but needed a sharper site to back it up. We put their security services, past work, and lead capture into something fast and straightforward.',
-    url: 'https://rrstek.com',
-    accent: '#EF4444',
-    accentRgb: '239, 68, 68',
-    features: [
-      'Services showcase & brand positioning',
-      'Lead capture & contact system',
-      'Project proof & trust signals',
-      'Fast, SEO optimised performance',
-    ],
-    tech: ['React', 'Node.js', 'Tailwind', 'Vercel'],
-    category_icon: 'Lock',
-  },
-  {
-    id: '06',
     name: 'Trixxware',
     category: 'Digital Storefront',
     tagline: 'Buy it, download it, and get going without waiting around.',
@@ -114,7 +95,7 @@ export const projects = [
     category_icon: 'Gamepad2',
   },
   {
-    id: '07',
+    id: '06',
     name: 'Dar Al Najah',
     category: 'Print & Branding Platform',
     tagline: 'Hundreds of custom print products, one WhatsApp message away.',

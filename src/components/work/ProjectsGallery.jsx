@@ -43,19 +43,11 @@ const PROJECT_LAYOUT = {
     prefix: 'EAROSE',
     suffix: 'LTD',
     hasSpace: true,
-    desktopOffset: 'translateX(24%)',
-    pillSide: 'right-0',
-    mobileOffset: '-translate-x-[4%]',
+    desktopOffset: 'translateX(-10%)',
+    pillSide: '-right-12',
+    mobileOffset: '-translate-x-[6%]',
   },
   '05': {
-    prefix: 'RRS',
-    suffix: 'TEK',
-    hasSpace: true,
-    desktopOffset: 'translateX(-11%)',
-    pillSide: '-right-12',
-    mobileOffset: 'translate-x-[12%]',
-  },
-  '06': {
     prefix: 'TRIXX',
     suffix: 'WARE',
     hasSpace: false,
@@ -63,7 +55,7 @@ const PROJECT_LAYOUT = {
     pillSide: 'right-0',
     mobileOffset: 'translate-x-[10%]',
   },
-  '07': {
+  '06': {
     prefix: 'DAR AL',
     suffix: 'NAJAH',
     hasSpace: true,
