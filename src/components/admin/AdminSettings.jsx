@@ -89,7 +89,7 @@ export default function AdminSettings({ currentAdminEmail }) {
               required
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
-              placeholder="colleague@peerbros.com"
+              placeholder="sayem@peerbros.com"
               className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-white/30 focus:outline-none focus:border-white/30"
             />
           </div>
