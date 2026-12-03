@@ -1,145 +1,174 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { ArrowRight } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowUpRight, Briefcase, Code2, Layers, Rocket, TrendingUp } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const roster = [
-    {
-        name: "The Architect",
-        label: "7x Founder",
-        description: "Built multiple local businesses from the ground up. The visionary who plans out the big picture for your digital strategy, ensuring every dollar spent brings a return on investment.",
-        focus: "Strategic Vision"
-    },
-    {
-        name: "Sys Admin",
-        label: "3x Founder",
-        description: "Former Executive Producer at a unicorn startup. Directed seven figure operations across three offshore finance firms and founded successful software and advertising agencies. As our Head of Technology and Operations, he now architects our most sophisticated enterprise automation stacks and AI models.",
-        focus: "Technology & AI"
-    },
-
-    {
-        name: "Visual Engineer",
-        label: "2x Co-Founder",
-        description: "Founding Designer of a successful SaaS platform and trusted partner to top LinkedIn personal brands. A world class design engineer who builds beautiful and intuitive digital experiences tailored to maximize your sales.",
-        focus: "Design & UX"
-    },
-    {
-        name: "Ground Command",
-        label: "2x Co-Founder",
-        description: "Built 2 local businesses to scale. The grounded operational executive tracking metrics, fulfillment, and systems integrity.",
-        focus: "Operations"
-    }
+const leaders = [
+  {
+    id: '01',
+    name: 'Mohammad Sayem',
+    role: 'CEO & CTO',
+    badge: '6+ Years in Industry',
+    bio: 'Founder of PeerBros and OutreachOS. Spent over 6 years building SaaS products, browser extensions, online stores, and AI automation systems from scratch.',
+    note: 'Leads system architecture, product UX, and hands-on engineering.',
+    highlights: [
+      { label: 'Founder · PeerBros', Icon: Layers },
+      { label: 'Creator · OutreachOS', href: 'https://outreachos.tech', Icon: Rocket },
+      { label: 'Full-Stack & AI Code', Icon: Code2 },
+    ],
+  },
+  {
+    id: '02',
+    name: 'Md. Sugadullah Chowdhury',
+    role: 'Managing Director',
+    badge: '18+ Years Building Businesses',
+    bio: 'Over 18 years starting, running, and scaling real businesses from the ground up. Brings grounded commercial sense so nothing gets built just for show.',
+    note: 'Leads operations, client growth, and business strategy.',
+    highlights: [
+      { label: '18+ Years Experience', Icon: Briefcase },
+      { label: 'Business Scaling & Ops', Icon: TrendingUp },
+      { label: 'Client Strategy', Icon: Layers },
+    ],
+  },
 ];
 
 const Team = () => {
-    const [activeIdx, setActiveIdx] = useState(0);
-    const sectionRef = useRef(null);
+  const sectionRef = useRef(null);
 
-    useEffect(() => {
-        if (!sectionRef.current) return;
-        const ctx = gsap.context(() => {
-            gsap.fromTo(sectionRef.current,
-                { opacity: 0, fillOpacity: 0 },
-                {
-                    opacity: 1,
-                    duration: 1.2,
-                    ease: "power2.out",
-                    willChange: "opacity",
-                    scrollTrigger: {
-                        trigger: sectionRef.current,
-                        start: "top 80%",
-                    }
-                }
-            );
-        }, sectionRef);
-        return () => ctx.revert();
-    }, []);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
 
-    return (
-        <section id="team" ref={sectionRef} className="min-h-[100svh] w-full bg-[#050505] flex flex-col md:flex-row relative z-10">
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '.leader-reveal',
+        { y: 36, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.8,
+          stagger: 0.12,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 78%',
+            once: true,
+          },
+        }
+      );
+    }, sectionRef);
 
-            {/* Left Menu (The Roster) */}
-            <div className="w-full md:w-1/2 flex flex-col justify-center px-6 md:px-24 py-16 md:py-24 md:border-r border-white/10">
-                <h2 className="text-sm uppercase tracking-widest text-accent mb-8 md:mb-12 font-semibold">The Core Four</h2>
+    return () => ctx.revert();
+  }, []);
 
-                <div className="flex flex-col gap-2">
-                    {roster.map((member, idx) => (
-                        <div
-                            key={idx}
-                            onMouseEnter={() => setActiveIdx(idx)}
-                            onClick={() => setActiveIdx(idx)}
-                            className="group cursor-pointer py-6 border-b border-white/5 transition-all duration-300 relative"
-                        >
-                            {/* Background fill on hover (Desktop mainly) */}
-                            <div className={`hidden md:block absolute inset-0 bg-white/[0.03] transition-transform duration-500 origin-left ${activeIdx === idx ? 'scale-x-100' : 'scale-x-0'}`} />
+  return (
+    <section
+      id="team"
+      ref={sectionRef}
+      className="relative w-full bg-[#050505] py-20 sm:py-28 lg:py-36 border-t border-white/[0.06] overflow-hidden"
+    >
+      {/* Subtle champagne radial glow */}
+      <div
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[420px] opacity-[0.06]"
+        style={{ background: 'radial-gradient(ellipse at center, #c0a080 0%, transparent 70%)' }}
+      />
 
-                            <div className="relative z-10 flex items-center justify-between pointer-events-none md:pr-8 md:pl-4">
-                                <div className="flex items-baseline gap-4 md:gap-6">
-                                    <span className={`font-mono text-sm transition-colors ${activeIdx === idx ? 'text-accent' : 'text-white/20'}`}>0{idx + 1}</span>
-                                    <h3 className={`text-3xl md:text-5xl lg:text-6xl font-display font-medium tracking-tighter transition-all duration-300 ${activeIdx === idx ? 'text-white md:translate-x-4' : 'text-white/40'}`}>
-                                        {member.name}
-                                    </h3>
-                                </div>
-                                <div className={`hidden md:block text-accent transition-all duration-300 ${activeIdx === idx ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-8'}`}>
-                                    <ArrowRight size={24} />
-                                </div>
-                                <div className={`md:hidden text-accent transition-transform duration-300 ${activeIdx === idx ? 'rotate-90' : 'rotate-0 opacity-30'}`}>
-                                    <ArrowRight size={20} />
-                                </div>
-                            </div>
-
-                            {/* Mobile Accordion Content */}
-                            <div 
-                                className={`md:hidden overflow-hidden transition-all duration-500 ease-in-out ${activeIdx === idx ? 'max-h-[500px] opacity-100 mt-6' : 'max-h-0 opacity-0 mt-0'}`}
-                            >
-                                <div className="pl-8 text-left">
-                                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-black/80 text-accent font-mono text-[10px] uppercase tracking-widest mb-4">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-accent" />
-                                        {member.label}
-                                    </div>
-                                    <h4 className="text-xs font-mono text-white/40 uppercase tracking-widest mb-3 border-b border-white/10 pb-2">
-                                        Focus: {member.focus}
-                                    </h4>
-                                    <p className="text-base text-white/80 font-light leading-relaxed">
-                                        "{member.description}"
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        {/* Section Header */}
+        <div className="leader-reveal flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 sm:mb-16">
+          <div>
+            <div className="flex items-center gap-3 mb-3">
+              <div className="h-px w-8 bg-accent/60" />
+              <span className="text-accent font-mono text-xs tracking-[0.35em] uppercase">
+                Leadership
+              </span>
             </div>
+            <h2 className="text-4xl sm:text-5xl lg:text-7xl font-display font-black text-white uppercase tracking-tighter leading-[0.9]">
+              Who Runs <span className="text-accent">PeerBros</span>
+            </h2>
+          </div>
 
-            {/* Right Info Deep Dive (Desktop Only) */}
-            <div className="hidden md:flex w-full md:w-1/2 p-6 md:p-24 items-center justify-center relative overflow-hidden">
-                {/* Dynamic Abstract Background representing data */}
-                <div className="absolute inset-0 z-0 opacity-20">
-                    <div className={`absolute inset-0 transition-opacity duration-1000 bg-[radial-gradient(circle_at_center,rgba(192,160,128,0.3)_0%,transparent_100%)] ${activeIdx % 2 === 0 ? 'opacity-100' : 'opacity-0'}`} />
-                    <div className={`absolute top-0 right-0 w-[800px] h-[800px] bg-white border border-white/10 rounded-full blur-[20px] md:blur-[100px] transition-transform duration-[2s] ${activeIdx % 2 !== 0 ? 'scale-150' : 'scale-50'}`} />
+          <p className="text-white/50 text-sm sm:text-base max-w-sm leading-relaxed">
+            No bloated layers of account managers. You work directly with the two people running the company and shipping the work.
+          </p>
+        </div>
+
+        {/* Two Executive Cards */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+          {leaders.map((person) => (
+            <div
+              key={person.id}
+              className="leader-reveal group relative rounded-3xl border border-white/10 hover:border-accent/45 bg-[#0d0d10] p-7 sm:p-10 transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.65)]"
+            >
+              {/* Watermark index */}
+              <span className="pointer-events-none select-none absolute top-4 right-7 font-display font-black text-7xl sm:text-8xl leading-none text-white/[0.03] group-hover:text-accent/10 transition-colors duration-300">
+                {person.id}
+              </span>
+
+              <div className="relative z-10">
+                {/* Role & Tenure Badges */}
+                <div className="flex flex-wrap items-center gap-2.5 mb-6">
+                  <span className="px-3.5 py-1.5 rounded-full bg-accent text-black font-mono text-xs font-bold uppercase tracking-wider">
+                    {person.role}
+                  </span>
+                  <span className="px-3.5 py-1.5 rounded-full border border-accent/35 bg-accent/10 text-accent font-mono text-xs uppercase tracking-wider">
+                    {person.badge}
+                  </span>
                 </div>
 
-                <div className="relative z-10 w-full max-w-md">
-                    <div className="mb-12">
-                        <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full border border-white/10 bg-black/80 md:bg-black/50 md:backdrop-blur-md text-accent font-mono text-xs uppercase tracking-widest mb-6">
-                            <div className="w-2 h-2 rounded-full bg-accent" />
-                            {roster[activeIdx].label}
-                        </div>
+                {/* Name */}
+                <h3 className="text-3xl sm:text-4xl lg:text-[2.65rem] font-display font-black text-white tracking-tight leading-[1.02] mb-5">
+                  {person.name}
+                </h3>
 
-                        <h4 className="text-2xl font-mono text-white/40 uppercase tracking-widest mb-8 border-b border-white/10 pb-4">
-                            Focus: {roster[activeIdx].focus}
-                        </h4>
+                {/* Bio */}
+                <p className="text-base sm:text-lg text-white/75 font-light leading-relaxed mb-4">
+                  {person.bio}
+                </p>
 
-                        <p className="text-lg md:text-3xl text-white/80 font-light leading-relaxed">
-                            "{roster[activeIdx].description}"
-                        </p>
-                    </div>
-                </div>
+                <p className="text-sm text-white/45 leading-relaxed mb-8">
+                  {person.note}
+                </p>
+              </div>
+
+              {/* Credential Chips */}
+              <div className="relative z-10 pt-5 border-t border-white/[0.08] flex flex-wrap gap-2.5">
+                {person.highlights.map((item, idx) => {
+                  const Icon = item.Icon;
+                  if (item.href) {
+                    return (
+                      <a
+                        key={idx}
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-accent/10 border border-accent/30 text-accent hover:bg-accent hover:text-black font-mono text-xs transition-colors duration-300"
+                      >
+                        <Icon size={13} />
+                        <span>{item.label}</span>
+                        <ArrowUpRight size={12} />
+                      </a>
+                    );
+                  }
+                  return (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/10 text-white/75 font-mono text-xs"
+                    >
+                      <Icon size={13} className="text-accent" />
+                      <span>{item.label}</span>
+                    </span>
+                  );
+                })}
+              </div>
             </div>
-
-        </section>
-    );
+          ))}
+        </div>
+      </div>
+    </section>
+  );
 };
 
 export default Team;

@@ -72,19 +72,49 @@ const FolderTabNotch = ({ active }) => (
 const Services = () => {
   const sectionRef = useRef(null);
   const arcPathRef = useRef(null);
+  const gridRef = useRef(null);
   const cardRefs = useRef([]);
+  const scrollLockTimerRef = useRef(null);
+  const isProgrammaticScrollRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
   const handleSelectService = (idx, shouldScrollCard = false) => {
     setActiveIndex(idx);
-    if (shouldScrollCard && cardRefs.current[idx]) {
-      cardRefs.current[idx].scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-        inline: 'center',
-      });
+    if (shouldScrollCard && gridRef.current && cardRefs.current[idx]) {
+      const container = gridRef.current;
+      const card = cardRefs.current[idx];
+      isProgrammaticScrollRef.current = true;
+      clearTimeout(scrollLockTimerRef.current);
+      const targetLeft = card.offsetLeft - (container.clientWidth - card.offsetWidth) / 2;
+      container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+      scrollLockTimerRef.current = setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 450);
     }
   };
+
+  const handleCardsScroll = () => {
+    if (isProgrammaticScrollRef.current || !gridRef.current) return;
+    const container = gridRef.current;
+    if (container.scrollWidth <= container.clientWidth + 4) return;
+    const centerX = container.scrollLeft + container.clientWidth / 2;
+    let closestIdx = 0;
+    let minDist = Infinity;
+    cardRefs.current.forEach((card, idx) => {
+      if (!card) return;
+      const cardCenter = card.offsetLeft + card.offsetWidth / 2;
+      const dist = Math.abs(centerX - cardCenter);
+      if (dist < minDist) {
+        minDist = dist;
+        closestIdx = idx;
+      }
+    });
+    setActiveIndex((prev) => (prev === closestIdx ? prev : closestIdx));
+  };
+
+  useEffect(() => {
+    return () => clearTimeout(scrollLockTimerRef.current);
+  }, []);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -217,9 +247,6 @@ const Services = () => {
 
             {/* Center Stage Copy Inside the Orbital Dome (kept clear of outer arc & dots) */}
             <div className="md:absolute inset-x-0 bottom-2 z-10 flex flex-col items-center text-center max-w-sm lg:max-w-md mx-auto px-4 pointer-events-none">
-              <span className="text-accent font-mono text-xs tracking-[0.4em] uppercase mb-2.5">
-                The Arsenal
-              </span>
               <h2 className="text-3xl lg:text-5xl font-display font-black text-white uppercase tracking-tighter leading-[0.9] mb-3">
                 What We
                 <br />
@@ -240,9 +267,6 @@ const Services = () => {
 
           {/* Mobile Header + 01..04 Selector Dots */}
           <div className="md:hidden text-center flex flex-col items-center">
-            <span className="text-accent font-mono text-xs tracking-[0.35em] uppercase mb-3">
-              The Arsenal
-            </span>
             <h2 className="text-4xl font-display font-black text-white uppercase tracking-tighter leading-[0.92] mb-4">
               What We
               <br />
@@ -272,6 +296,8 @@ const Services = () => {
 
         {/* 4 Notched Folder-Tab Service Cards (dontboardme.com process-card style) */}
         <div
+          ref={gridRef}
+          onScroll={handleCardsScroll}
           className="arsenal-cards-grid flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-4 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0"
           style={{ scrollbarWidth: 'none' }}
         >
