@@ -1,7 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useMutation } from 'convex/react';
+import { api } from '../../../convex/_generated/api';
 
 export default function LeadDetailsModal({ lead, onClose }) {
+  const adminUnbanIp = useMutation(api.guards.adminUnbanIp);
+  const [showUnbanForm, setShowUnbanForm] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
+  const [unbanStatus, setUnbanStatus] = useState({ type: '', message: '' });
+  const [isUnbanning, setIsUnbanning] = useState(false);
+
   // Prevent body scroll when modal is open
   useEffect(() => {
     document.body.style.overflow = 'hidden';
@@ -9,6 +17,32 @@ export default function LeadDetailsModal({ lead, onClose }) {
       document.body.style.overflow = 'auto';
     };
   }, []);
+
+  const handleUnbanIp = async (e) => {
+    e.preventDefault();
+    if (!lead.visitor_ip || !adminPassword) return;
+    setIsUnbanning(true);
+    setUnbanStatus({ type: '', message: '' });
+    try {
+      const adminEmail = localStorage.getItem('peerbros_admin_auth') || '';
+      const res = await adminUnbanIp({
+        adminEmail,
+        adminPassword,
+        ip: lead.visitor_ip,
+      });
+      if (res?.ok) {
+        setUnbanStatus({ type: 'success', message: `Unbanned ${lead.visitor_ip} for AI chat.` });
+        setAdminPassword('');
+        setShowUnbanForm(false);
+      } else {
+        setUnbanStatus({ type: 'error', message: res?.error || 'Failed to unban IP.' });
+      }
+    } catch {
+      setUnbanStatus({ type: 'error', message: 'Error while unbanning IP.' });
+    } finally {
+      setIsUnbanning(false);
+    }
+  };
 
   const date = new Date(lead.created_at).toLocaleString();
 
@@ -116,12 +150,57 @@ export default function LeadDetailsModal({ lead, onClose }) {
                       <div className="text-white text-sm">{lead.off_topic_strikes ?? 0} / 3</div>
                     </div>
                     <div>
-                      <div className="text-xs text-white/50 mb-1">Status</div>
+                      <div className="text-xs text-white/50 mb-1">AI Chat Status</div>
                       <div className={`text-sm font-medium ${lead.locked ? 'text-red-400' : 'text-emerald-400'}`}>
-                        {lead.locked ? `Locked (${lead.lock_reason || 'blocked'})` : 'Active'}
+                        {lead.locked ? `Banned (${lead.lock_reason || 'blocked'})` : 'Active'}
                       </div>
                     </div>
                   </div>
+                  {lead.locked && lead.visitor_ip && (
+                    <div className="pt-2 border-t border-white/10">
+                      {!showUnbanForm ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowUnbanForm(true)}
+                          className="w-full text-xs font-medium bg-white/10 hover:bg-white/20 text-white py-2 px-3 rounded-lg transition-colors"
+                        >
+                          Unban IP for AI Chat
+                        </button>
+                      ) : (
+                        <form onSubmit={handleUnbanIp} className="space-y-2">
+                          <input
+                            type="password"
+                            required
+                            value={adminPassword}
+                            onChange={(e) => setAdminPassword(e.target.value)}
+                            placeholder="Confirm admin password"
+                            className="w-full bg-black/50 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="submit"
+                              disabled={isUnbanning}
+                              className="flex-1 text-xs font-semibold bg-white text-black py-1.5 rounded-lg disabled:opacity-50"
+                            >
+                              {isUnbanning ? 'Unbanning...' : 'Confirm'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowUnbanForm(false)}
+                              className="text-xs text-white/60 hover:text-white px-2"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  )}
+                  {unbanStatus.message && (
+                    <p className={`text-xs ${unbanStatus.type === 'success' ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {unbanStatus.message}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

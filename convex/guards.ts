@@ -1,4 +1,4 @@
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalMutation, internalQuery, mutation, MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 
 export const FREE_MESSAGES_PER_CONVERSATION = 4;
@@ -528,5 +528,108 @@ export const verifyEmailOtp = internalMutation({
     }
 
     return { ok: true, email: normalizedEmail };
+  },
+});
+
+async function unbanIpInDb(ctx: MutationCtx, rawIp: string) {
+  const ip = rawIp.trim();
+  const now = Date.now();
+  if (!ip) {
+    return { ok: false, error: "IP address is required." };
+  }
+
+  const ipGuard = await ctx.db
+    .query("ip_guards")
+    .withIndex("by_ip", (q) => q.eq("ip", ip))
+    .first();
+
+  if (ipGuard) {
+    await ctx.db.patch(ipGuard._id, {
+      blocked: false,
+      off_topic_strikes: 0,
+      message_count: 0,
+      window_start: now,
+      blocked_at: undefined,
+      block_reason: undefined,
+      last_seen_at: now,
+    });
+  }
+
+  const leadsForIp = await ctx.db
+    .query("leads")
+    .withIndex("by_visitor_ip", (q) => q.eq("visitor_ip", ip))
+    .take(100);
+
+  let unlockedLeads = 0;
+  for (const lead of leadsForIp) {
+    if (lead.locked || (lead.off_topic_strikes ?? 0) > 0) {
+      await ctx.db.patch(lead._id, {
+        locked: false,
+        off_topic_strikes: 0,
+        lock_reason: undefined,
+      });
+      unlockedLeads++;
+    }
+  }
+
+  return {
+    ok: true,
+    ip,
+    found_ip_guard: Boolean(ipGuard),
+    unlocked_leads: unlockedLeads,
+  };
+}
+
+/**
+ * List currently blocked IPs (for Convex Dashboard / CLI inspection).
+ */
+export const listBlockedIps = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.db
+      .query("ip_guards")
+      .withIndex("by_blocked", (q) => q.eq("blocked", true))
+      .take(100);
+  },
+});
+
+/**
+ * Unban an IP address and unlock its chat sessions directly from Convex Dashboard or CLI:
+ * npx convex run guards:unbanIp '{"ip":"1.2.3.4"}' --prod
+ */
+export const unbanIp = internalMutation({
+  args: {
+    ip: v.string(),
+  },
+  handler: async (ctx, args) => {
+    return await unbanIpInDb(ctx, args.ip);
+  },
+});
+
+/**
+ * Authenticated admin mutation to unban an IP from /admin.
+ */
+export const adminUnbanIp = mutation({
+  args: {
+    adminEmail: v.string(),
+    adminPassword: v.string(),
+    ip: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const admin = await ctx.db
+      .query("admins")
+      .withIndex("by_email", (q) => q.eq("email", args.adminEmail.trim()))
+      .first();
+
+    if (!admin) {
+      return { ok: false, error: "Unauthorized." };
+    }
+
+    const hashed = await sha256(args.adminPassword);
+    if (admin.password !== hashed) {
+      return { ok: false, error: "Invalid admin password." };
+    }
+
+    return await unbanIpInDb(ctx, args.ip);
   },
 });

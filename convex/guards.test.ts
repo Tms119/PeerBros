@@ -556,6 +556,46 @@ describe("OTP verification and anti-abuse guards", () => {
       const statusJson = await statusAfter.json();
       expect(statusJson.blocked).toBe(true);
       expect(statusJson.locked).toBe(true);
+
+      // Backend unbanIp restores access and clears strikes/locks
+      const unbanRes = await t.mutation(internal.guards.unbanIp, { ip: curseIp });
+      expect(unbanRes.ok).toBe(true);
+      expect(unbanRes.unlocked_leads).toBe(1);
+
+      const statusAfterUnban = await t.fetch("/chat/status?conversation_id=conv-profanity", {
+        method: "GET",
+        headers: { "x-forwarded-for": curseIp },
+      });
+      expect(await statusAfterUnban.json()).toMatchObject({
+        blocked: false,
+        locked: false,
+        strikes: 0,
+      });
+
+      // adminUnbanIp rejects bad password and accepts valid admin password
+      await t.mutation(internal.auth.initAdmin, {
+        email: "admin@peerbros.com",
+        password: "secret-password",
+      });
+      await t.mutation(internal.guards.recordOffTopicStrike, {
+        ip: curseIp,
+        conversation_id: "conv-profanity",
+        immediate_lock: true,
+      });
+
+      const badAdmin = await t.mutation(api.guards.adminUnbanIp, {
+        adminEmail: "admin@peerbros.com",
+        adminPassword: "wrong-password",
+        ip: curseIp,
+      });
+      expect(badAdmin.ok).toBe(false);
+
+      const goodAdmin = await t.mutation(api.guards.adminUnbanIp, {
+        adminEmail: "admin@peerbros.com",
+        adminPassword: "secret-password",
+        ip: curseIp,
+      });
+      expect(goodAdmin.ok).toBe(true);
     } finally {
       globalThis.fetch = originalFetch;
       if (originalMinimaxKey === undefined) {
