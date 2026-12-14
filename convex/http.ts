@@ -255,4 +255,38 @@ http.route({
   }),
 });
 
+http.route({
+  path: "/chat/validate-email",
+  method: "OPTIONS",
+  handler: httpAction(async () => corsPreflight()),
+});
+
+http.route({
+  path: "/chat/validate-email",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return jsonResponse({ valid: false, reason: "Invalid JSON body" }, 400);
+    }
+
+    if (
+      typeof rawBody !== "object" ||
+      rawBody === null ||
+      typeof (rawBody as Record<string, unknown>).email !== "string"
+    ) {
+      return jsonResponse({ valid: false, reason: "Email is required." }, 400);
+    }
+
+    const email = ((rawBody as Record<string, unknown>).email as string).trim();
+    const result = await ctx.runAction(internal.email.validateVisitorEmail, {
+      email,
+    });
+
+    return jsonResponse(result, result.valid ? 200 : 400);
+  }),
+});
+
 export default http;

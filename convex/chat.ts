@@ -154,6 +154,55 @@ function buildStrikeReply(strikes: number, modelSuggestion?: string): {
   return { reply: WARNING_1_REPLY, locked: false };
 }
 
+interface LlmTarget {
+  provider: string;
+  endpoint: string;
+  apiKey: string;
+  model: string;
+}
+
+function getLlmTargets(): LlmTarget[] {
+  const targets: LlmTarget[] = [];
+  const minimaxApiKey = process.env.MINIMAX_API_KEY;
+  const groqApiKey = process.env.GROQ_API_KEY;
+
+  if (minimaxApiKey) {
+    targets.push(
+      {
+        provider: "minimax",
+        endpoint: "https://api.minimaxi.chat/v1/chat/completions",
+        apiKey: minimaxApiKey,
+        model: "minimax-m3",
+      },
+      {
+        provider: "minimax",
+        endpoint: "https://api.minimaxi.chat/v1/chat/completions",
+        apiKey: minimaxApiKey,
+        model: "MiniMax-M3.1-Flash",
+      }
+    );
+  }
+
+  if (groqApiKey) {
+    targets.push(
+      {
+        provider: "groq",
+        endpoint: "https://api.groq.com/openai/v1/chat/completions",
+        apiKey: groqApiKey,
+        model: "llama-3.3-70b-versatile",
+      },
+      {
+        provider: "groq",
+        endpoint: "https://api.groq.com/openai/v1/chat/completions",
+        apiKey: groqApiKey,
+        model: "llama-3.1-8b-instant",
+      }
+    );
+  }
+
+  return targets;
+}
+
 /**
  * Main guarded chat handler invoked exclusively by convex/http.ts.
  */
@@ -181,10 +230,10 @@ export const handleHttpMessage = internalAction({
     strikes?: number;
     rate_limited?: boolean;
   }> => {
-    const minimaxApiKey = process.env.MINIMAX_API_KEY;
-    if (!minimaxApiKey) {
+    const llmTargets = getLlmTargets();
+    if (llmTargets.length === 0) {
       throw new Error(
-        "MINIMAX_API_KEY not configured. Set it with: npx convex env set MINIMAX_API_KEY=your_key"
+        "No LLM API key configured. Set MINIMAX_API_KEY or GROQ_API_KEY in Convex env."
       );
     }
 
@@ -314,38 +363,34 @@ export const handleHttpMessage = internalAction({
       { role: "user", content: args.message },
     ];
 
-    const MODELS = ["minimax-m3", "abab6.5s-chat"];
     let reply = "";
     let phase = "";
     let isOffTopic = false;
     let finalError: unknown = null;
 
-    for (const model of MODELS) {
+    for (const target of llmTargets) {
       try {
-        const fetchResponse = await fetch(
-          "https://api.minimaxi.chat/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${minimaxApiKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model,
-              messages: [
-                ...messages,
-                {
-                  role: "system",
-                  content: `Current turn count: ${guard.user_message_count}. Off-topic strikes so far: ${guard.strikes} of 3. If this user message is unrelated to hiring PeerBros for a project (after turn 1 language selection), start your reply with [OFF_TOPIC]. If project scope and real name + email are collected, append [COMPLETE] to the end.`,
-                },
-              ],
-            }),
-          }
-        );
+        const fetchResponse = await fetch(target.endpoint, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${target.apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: target.model,
+            messages: [
+              ...messages,
+              {
+                role: "system",
+                content: `Current turn count: ${guard.user_message_count}. Off-topic strikes so far: ${guard.strikes} of 3. If this user message is unrelated to hiring PeerBros for a project (after turn 1 language selection), start your reply with [OFF_TOPIC]. If project scope and real name + email are collected, append [COMPLETE] to the end.`,
+              },
+            ],
+          }),
+        });
 
         if (!fetchResponse.ok) {
           const errBody = await fetchResponse.text();
-          throw new Error(`Minimax API error: ${fetchResponse.status} ${errBody}`);
+          throw new Error(`${target.provider} API error: ${fetchResponse.status} ${errBody}`);
         }
 
         const result = await fetchResponse.json();
@@ -371,7 +416,7 @@ export const handleHttpMessage = internalAction({
         finalError = null;
         break;
       } catch (err: any) {
-        console.warn(`Model ${model} failed, trying next... Error:`, err.message);
+        console.warn(`Model ${target.model} (${target.provider}) failed, trying next... Error:`, err.message);
         finalError = err;
       }
     }
@@ -447,9 +492,9 @@ export const backgroundExtract = internalAction({
     conversation_id: v.string(),
   },
   handler: async (ctx, args) => {
-    const minimaxApiKey = process.env.MINIMAX_API_KEY;
-    if (!minimaxApiKey) {
-      console.error("Missing MINIMAX_API_KEY");
+    const llmTargets = getLlmTargets();
+    if (llmTargets.length === 0) {
+      console.error("Missing MINIMAX_API_KEY and GROQ_API_KEY");
       return;
     }
 
@@ -465,36 +510,31 @@ export const backgroundExtract = internalAction({
       content: msg.content,
     }));
 
-    const MODELS = ["minimax-m3", "abab6.5s-chat"];
-
-    for (const model of MODELS) {
+    for (const target of llmTargets) {
       try {
-        const fetchResponse = await fetch(
-          "https://api.minimaxi.chat/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${minimaxApiKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model,
-              messages: [
-                {
-                  role: "system",
-                  content:
-                    "You are an internal data extractor. Analyze the transcript and extract PeerBros project lead fields. If the visitor is off-topic or gave a fake email, do NOT mark qualified or escalate.",
-                },
-                ...messages,
-              ],
-              tools: [EXTRACT_LEAD_FUNCTION],
-              tool_choice: {
-                type: "function",
-                function: { name: "extract_lead_data" },
+        const fetchResponse = await fetch(target.endpoint, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${target.apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: target.model,
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You are an internal data extractor. Analyze the transcript and extract PeerBros project lead fields. If the visitor is off-topic or gave a fake email, do NOT mark qualified or escalate.",
               },
-            }),
-          }
-        );
+              ...messages,
+            ],
+            tools: [EXTRACT_LEAD_FUNCTION],
+            tool_choice: {
+              type: "function",
+              function: { name: "extract_lead_data" },
+            },
+          }),
+        });
 
         if (!fetchResponse.ok) continue;
 
@@ -576,7 +616,7 @@ export const backgroundExtract = internalAction({
         break;
       } catch (e) {
         console.warn(
-          `Background extraction failed for model ${model}, trying next...`,
+          `Background extraction failed for model ${target.model} (${target.provider}), trying next...`,
           e
         );
       }

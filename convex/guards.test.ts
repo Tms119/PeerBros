@@ -454,4 +454,35 @@ describe("OTP verification and anti-abuse guards", () => {
       }
     }
   });
+
+  test("HTTP /chat/validate-email rejects fake/disposable emails and accepts real MX emails even when AI is down", async () => {
+    const t = convexTest(schema, modules);
+
+    const fakeRes = await t.fetch("/chat/validate-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "random@mailinator.com" }),
+    });
+    expect(fakeRes.status).toBe(400);
+    expect((await fakeRes.json()).valid).toBe(false);
+
+    const badDomainRes = await t.fetch("/chat/validate-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "john@nonexistent-domain-xyz123.com" }),
+    });
+    expect(badDomainRes.status).toBe(400);
+    expect((await badDomainRes.json()).valid).toBe(false);
+
+    const realRes = await t.fetch("/chat/validate-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "John@RealCompany.com" }),
+    });
+    expect(realRes.status).toBe(200);
+    expect(await realRes.json()).toEqual({
+      valid: true,
+      email: "john@realcompany.com",
+    });
+  });
 });

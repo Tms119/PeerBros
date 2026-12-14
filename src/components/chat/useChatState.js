@@ -214,7 +214,37 @@ export function useChatState() {
               setIsSending(false);
               return;
             }
-            setFallbackData((prev) => ({ ...prev, email: trimmed }));
+
+            let validatedEmail = trimmed.toLowerCase();
+            const siteUrl = getConvexSiteUrl();
+            if (siteUrl) {
+              try {
+                const checkRes = await fetch(`${siteUrl}/chat/validate-email`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ email: trimmed }),
+                });
+                const checkJson = await checkRes.json();
+                if (!checkRes.ok || !checkJson.valid) {
+                  setMessages((prev) => [
+                    ...prev,
+                    {
+                      role: 'assistant',
+                      content:
+                        checkJson.reason ||
+                        'Please provide a real, working email address so our team can reach you.',
+                    },
+                  ]);
+                  setIsSending(false);
+                  return;
+                }
+                validatedEmail = checkJson.email || validatedEmail;
+              } catch {
+                // If endpoint is unreachable, submitFallbackAction still validates server-side at step 4
+              }
+            }
+
+            setFallbackData((prev) => ({ ...prev, email: validatedEmail }));
             setFallbackStep(3);
             setMessages((prev) => [
               ...prev,

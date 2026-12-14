@@ -301,3 +301,16 @@ export const sendVerificationOtp = internalAction({
     }
   },
 });
+
+/**
+ * Validate a visitor email (syntax, disposable/fake checks, and DNS MX records)
+ * even when the chat AI is down and running in manual fallback mode.
+ */
+export const validateVisitorEmail = internalAction({
+  args: {
+    email: v.string(),
+  },
+  handler: async (_ctx, args) => {
+    return await validateRealEmail(args.email);
+  },
+});
