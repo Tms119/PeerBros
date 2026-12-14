@@ -3,6 +3,7 @@ import { useMutation } from 'convex/react';
 import { api } from '../../../convex/_generated/api';
 import AdminDashboard from './AdminDashboard';
 import AdminSettings from './AdminSettings';
+import AdminBlockedIps from './AdminBlockedIps';
 import { motion } from 'framer-motion';
 
 export default function AdminLayout() {
@@ -108,6 +109,12 @@ export default function AdminLayout() {
                 Leads
               </button>
               <button
+                onClick={() => setActiveTab('bans')}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'bans' ? 'bg-white/10 text-white' : 'text-white/60 hover:text-white hover:bg-white/5'}`}
+              >
+                Banned IPs
+              </button>
+              <button
                 onClick={() => setActiveTab('settings')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'settings' ? 'bg-white/10 text-white' : 'text-white/60 hover:text-white hover:bg-white/5'}`}
               >
@@ -133,6 +140,12 @@ export default function AdminLayout() {
           Leads
         </button>
         <button
+          onClick={() => setActiveTab('bans')}
+          className={`flex-1 py-3 text-sm font-medium ${activeTab === 'bans' ? 'text-white border-b-2 border-white' : 'text-white/60'}`}
+        >
+          Banned IPs
+        </button>
+        <button
           onClick={() => setActiveTab('settings')}
           className={`flex-1 py-3 text-sm font-medium ${activeTab === 'settings' ? 'text-white border-b-2 border-white' : 'text-white/60'}`}
         >
@@ -144,6 +157,8 @@ export default function AdminLayout() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {activeTab === 'leads' ? (
           <AdminDashboard />
+        ) : activeTab === 'bans' ? (
+          <AdminBlockedIps currentAdminEmail={localStorage.getItem('peerbros_admin_auth')} />
         ) : (
           <AdminSettings currentAdminEmail={localStorage.getItem('peerbros_admin_auth')} />
         )}

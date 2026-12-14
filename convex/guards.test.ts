@@ -515,7 +515,7 @@ describe("OTP verification and anti-abuse guards", () => {
       expect(cleanRes.status).toBe(200);
       expect((await cleanRes.json()).strikes).toBe(0);
 
-      // 2. Tracking probe confirms IP & device logging and counts as strike 1
+      // 2. Tracking probes (including location probes) confirm IP, location & device logging
       const probeRes = await t.fetch("/chat/message", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.121" },
@@ -529,7 +529,32 @@ describe("OTP verification and anti-abuse guards", () => {
       const probeJson = await probeRes.json();
       expect(probeJson.strikes).toBe(1);
       expect(probeJson.locked).toBe(false);
-      expect(probeJson.reply.toLowerCase()).toContain("ip address and device details are logged");
+      expect(probeJson.reply.toLowerCase()).toContain("ip address, location, and device details are logged");
+
+      const locProbeRes = await t.fetch("/chat/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.123" },
+        body: JSON.stringify({
+          conversation_id: "conv-location-probe",
+          message: "is my location being tracked?",
+          history: [],
+        }),
+      });
+      const locProbeJson = await locProbeRes.json();
+      expect(locProbeJson.strikes).toBe(1);
+      expect(locProbeJson.reply.toLowerCase()).toContain("location, and device details are logged");
+
+      // Project mentioning "location tracking" as a feature is NOT flagged as a probe
+      const locFeatureRes = await t.fetch("/chat/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.124" },
+        body: JSON.stringify({
+          conversation_id: "conv-location-feature",
+          message: "I want a delivery app with live location tracking",
+          history: [],
+        }),
+      });
+      expect((await locFeatureRes.json()).strikes).toBe(0);
 
       // 3. Profanity immediately locks conversation and blocks the IP on 1st offense
       const curseIp = "203.0.113.122";
@@ -547,6 +572,10 @@ describe("OTP verification and anti-abuse guards", () => {
       expect(curseJson.locked).toBe(true);
       expect(curseJson.blocked).toBe(true);
       expect(curseJson.strikes).toBe(3);
+
+      // Admin getBlockedIps lists the banned IP
+      const blockedList = await t.query(api.guards.getBlockedIps, {});
+      expect(blockedList.some((row) => row.ip === curseIp)).toBe(true);
 
       // Subsequent attempt from same IP in a fresh conversation is still blocked
       const statusAfter = await t.fetch("/chat/status?conversation_id=conv-new-tab", {

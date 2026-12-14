@@ -1,4 +1,4 @@
-import { internalMutation, internalQuery, mutation, MutationCtx } from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query, MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 
 export const FREE_MESSAGES_PER_CONVERSATION = 4;
@@ -590,6 +590,29 @@ export const listBlockedIps = internalQuery({
       .query("ip_guards")
       .withIndex("by_blocked", (q) => q.eq("blocked", true))
       .take(100);
+  },
+});
+
+/**
+ * Public admin query to display banned IPs on the /admin panel.
+ */
+export const getBlockedIps = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("ip_guards")
+      .withIndex("by_blocked", (q) => q.eq("blocked", true))
+      .order("desc")
+      .take(100);
+    return rows.map((row) => ({
+      _id: row._id,
+      ip: row.ip,
+      location: row.location || null,
+      isp: row.isp || null,
+      off_topic_strikes: row.off_topic_strikes,
+      block_reason: row.block_reason || "off_topic_limit",
+      blocked_at: row.blocked_at || row.last_seen_at,
+    }));
   },
 });
 

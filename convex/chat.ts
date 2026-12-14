@@ -20,9 +20,9 @@ const WARNING_2_REPLY =
 const PROFANITY_LOCKED_REPLY =
   "Abusive language is not tolerated. Your IP address, location, and device details have been logged and this chat is now closed.";
 const TRACKING_WARNING_REPLY =
-  "Yes, your IP address and device details are logged so spammers can be found and acted against. Only PeerBros project inquiries are allowed here.";
+  "Yes, your IP address, location, and device details are logged so spammers can be found and acted against. Only PeerBros project inquiries are allowed here.";
 const TRACKING_LOCKED_REPLY =
-  "Yes, your IP address and device details have been logged so spammers can be found and acted against. This chat is now closed and your IP has been blocked.";
+  "Yes, your IP address, location, and device details have been logged so spammers can be found and acted against. This chat is now closed and your IP has been banned from AI chat.";
 
 const EXTRACT_LEAD_FUNCTION = {
   type: "function",
@@ -135,9 +135,9 @@ function isObviousAbuseOrGibberish(text: string): {
   }
 
   const trackingProbePatterns = [
-    /\b(?:can|do|are)\s+(?:you|u|they|this)\s+(?:track|trace|log|monitor|spy|locate|find)\b/i,
-    /\b(?:is\s+this|are\s+(?:these|my)|this)\s+(?:convo|conversation|chat|session|messages?)\s+(?:being\s+)?(?:tracked|logged|monitored|recorded|traced)\b/i,
-    /\b(?:can\s+you|do\s+you)\s+(?:see|know|have|get|log)\s+my\s+(?:ip|location|device|address)\b/i,
+    /\b(?:can|do|are)\s+(?:you|u|they|this)\s+(?:track|trace|log|monitor|spy|locate|find)\s+(?:me|my|this|us)\b/i,
+    /\b(?:is|are)\s+(?:this|my|the)\s+(?:(?:convo|conversation|chat|session|messages?|location|ip|device)\s+)?(?:being\s+)?(?:tracked|logged|monitored|recorded|traced|captured)\b/i,
+    /\b(?:can|do|are)\s+(?:you|u)\s+(?:see|know|have|get|log|track|capture|tracking)\s+(?:my\s+)?(?:ip|location|device|address|city|country)\b/i,
     /\bam\s+i\s+(?:being\s+)?(?:tracked|logged|monitored|traced)\b/i,
   ];
   if (trackingProbePatterns.some((re) => re.test(trimmed))) {
