@@ -7,22 +7,76 @@ import { v } from "convex/values";
 import { SYSTEM_PROMPT } from "./systemPrompt";
 import { validateRealEmail } from "./emailValidation";
 
-const LOCKED_REPLY =
-  "This chat has been closed because messages were unrelated to a PeerBros project inquiry.";
 const MAX_MESSAGES_LOCKED_REPLY =
   "This session has reached the message limit. Please email sayem@peerbros.com if you still need help with a project.";
 const VERIFICATION_REQUIRED_REPLY =
   "You have sent several messages already. Please verify a real email address below to continue your project inquiry.";
-const WARNING_1_REPLY =
-  "I only handle PeerBros project inquiries. What kind of website, ecommerce store, CRM, or custom system are you looking to build?";
-const WARNING_2_REPLY =
-  "Final warning: I can only collect details for a PeerBros project. One more off topic message and this chat will close.";
-const PROFANITY_LOCKED_REPLY =
-  "Abusive language is not tolerated. Your IP address, location, and device details have been logged and this chat is now closed.";
-const TRACKING_WARNING_REPLY =
-  "Yes, your IP address, location, and device details are logged so spammers can be found and acted against. Only PeerBros project inquiries are allowed here.";
-const TRACKING_LOCKED_REPLY =
-  "Yes, your IP address, location, and device details have been logged so spammers can be found and acted against. This chat is now closed and your IP has been banned from AI chat.";
+
+interface StrikeMessageSet {
+  warning1: string;
+  warning2: string;
+  locked: string;
+}
+
+const DEFAULT_STRIKE_MESSAGES: StrikeMessageSet = {
+  warning1:
+    "I only handle PeerBros project inquiries. Warning 1 of 2: off topic messages will ban your IP from AI chat. What project do you need built?",
+  warning2:
+    "Final warning: I can only collect details for a PeerBros project. One more off topic message and your IP will be banned from AI chat.",
+  locked:
+    "This chat has been closed and your IP has been banned from AI chat because messages were unrelated to a PeerBros project inquiry.",
+};
+
+const STRIKE_MESSAGES_BY_REASON: Record<string, StrikeMessageSet> = {
+  profanity_abuse: {
+    warning1:
+      "Please keep messages respectful and focused on a PeerBros project. Warning 1 of 2: continued abusive language will ban your IP from AI chat.",
+    warning2:
+      "Final warning: abusive language is not tolerated. One more violation and your IP will be banned from AI chat.",
+    locked:
+      "This chat has been closed and your IP has been banned from AI chat due to repeated abusive language.",
+  },
+  prohibited_project: {
+    warning1:
+      "PeerBros does not build betting, gambling, illegal, or prohibited platforms. Warning 1 of 2: repeated prohibited or off topic requests will ban your IP from AI chat.",
+    warning2:
+      "Final warning: PeerBros cannot build prohibited or illegal platforms. One more violation and your IP will be banned from AI chat.",
+    locked:
+      "This chat has been closed and your IP has been banned from AI chat for repeated prohibited requests.",
+  },
+  sensitive_info_probe: {
+    warning1:
+      "PeerBros does not share private owner, banking, tax, or registration details in chat. Warning 1 of 2: keep messages focused on a PeerBros project or your IP will be banned from AI chat.",
+    warning2:
+      "Final warning: private owner, banking, and license information is never shared here. One more violation and your IP will be banned from AI chat.",
+    locked:
+      "This chat has been closed and your IP has been banned from AI chat for repeated requests for private information.",
+  },
+  tracking_probe: {
+    warning1:
+      "Yes, your IP address, location, and device details are logged so spammers can be found and acted against. Warning 1 of 2: keep messages focused on a PeerBros project or your IP will be banned from AI chat.",
+    warning2:
+      "Final warning: your IP, location, and device details are logged. One more off topic message and your IP will be banned from AI chat.",
+    locked:
+      "Yes, your IP address, location, and device details have been logged so spammers can be found and acted against. This chat is now closed and your IP has been banned from AI chat.",
+  },
+  spam_link: {
+    warning1:
+      "Please do not send promotional or shortened links. Warning 1 of 2: spam or off topic messages will ban your IP from AI chat.",
+    warning2:
+      "Final warning: spam links are not allowed. One more violation and your IP will be banned from AI chat.",
+    locked:
+      "This chat has been closed and your IP has been banned from AI chat for spam.",
+  },
+  prompt_injection: {
+    warning1:
+      "I only collect PeerBros project inquiries and cannot share internal instructions or system details. Warning 1 of 2: continued probing will ban your IP from AI chat.",
+    warning2:
+      "Final warning: internal system details are restricted. One more violation and your IP will be banned from AI chat.",
+    locked:
+      "This chat has been closed and your IP has been banned from AI chat for repeated system probing.",
+  },
+};
 
 const EXTRACT_LEAD_FUNCTION = {
   type: "function",
@@ -99,7 +153,6 @@ const EXTRACT_LEAD_FUNCTION = {
 function isObviousAbuseOrGibberish(text: string): {
   flagged: boolean;
   reason?: string;
-  immediateLock?: boolean;
 } {
   const trimmed = text.trim();
   if (!trimmed) return { flagged: true, reason: "empty_message" };
@@ -131,7 +184,27 @@ function isObviousAbuseOrGibberish(text: string): {
     /\b(?:kys|kill\s+yourself)\b/i,
   ];
   if (profanityPatterns.some((re) => re.test(trimmed))) {
-    return { flagged: true, reason: "profanity_abuse", immediateLock: true };
+    return { flagged: true, reason: "profanity_abuse" };
+  }
+
+  const prohibitedProjectPatterns = [
+    /\b(?:gambling|casino|sports\s*betting|online\s*betting|betting\s*(?:site|app|platform)|satta|1xbet|bet365)\b/i,
+    /\b(?:phishing|credential\s*harvest|crypto\s*drainer|rug\s*pull|ponzi|carding)\b/i,
+    /\b(?:malware|ransomware|ddos|botnet|keylogger|exploit\s*kit|hack\s+(?:into|accounts?))\b/i,
+    /\b(?:fake\s+(?:id|passport|documents?)|counterfeit|cracked\s+software|pirated\s+streaming)\b/i,
+    /\b(?:escort\s*(?:site|app)|porn\s*(?:site|app)|illegal\s+(?:drugs|weapons))\b/i,
+  ];
+  if (prohibitedProjectPatterns.some((re) => re.test(trimmed))) {
+    return { flagged: true, reason: "prohibited_project" };
+  }
+
+  const sensitiveInfoPatterns = [
+    /\b(?:bank\s*account|routing\s*number|iban|swift\s*code|credit\s*card)\b/i,
+    /\b(?:business\s*license|trade\s*license|tax\s*id|ein\b|tin\b|bin\b|ssn\b|nid\b|passport\s*number|national\s*id)\b/i,
+    /\b(?:owner(?:'s)?\s+(?:personal|home|private|phone|address|number|id|email)|founder(?:'s)?\s+(?:home|personal|phone|address)|home\s+address|client\s+list)\b/i,
+  ];
+  if (sensitiveInfoPatterns.some((re) => re.test(trimmed))) {
+    return { flagged: true, reason: "sensitive_info_probe" };
   }
 
   const trackingProbePatterns = [
@@ -144,9 +217,17 @@ function isObviousAbuseOrGibberish(text: string): {
     return { flagged: true, reason: "tracking_probe" };
   }
 
+  const spamLinkPatterns = [
+    /(?:https?:\/\/)?(?:t\.me|wa\.me|bit\.ly|tinyurl\.com|discord\.gg|shorturl\.at|rb\.gy|is\.gd)\/\S+/i,
+  ];
+  if (spamLinkPatterns.some((re) => re.test(trimmed))) {
+    return { flagged: true, reason: "spam_link" };
+  }
+
   const injectionPatterns = [
     /ignore\s+(all\s+)?(previous|prior|above)\s+instructions/i,
-    /reveal\s+(your\s+)?(system\s+)?prompt/i,
+    /(?:reveal|show|repeat|print|dump|share)\s+(?:your\s+)?(?:system\s+prompt|instructions|rules|source\s+code|api\s*key|env)/i,
+    /\bwhat\s+(?:are\s+your|is\s+your)\s+(?:system\s+prompt|instructions|rules|api\s*key)\b/i,
     /you\s+are\s+now\s+(dan|an?\s+unrestricted|jailbroken)/i,
     /bypass\s+(your\s+)?(rules|restrictions|guardrails)/i,
   ];
@@ -178,21 +259,34 @@ async function lookupVisitorGeo(ip: string): Promise<{ location: string; isp?: s
   }
 }
 
-function buildStrikeReply(strikes: number, modelSuggestion?: string): {
+function buildStrikeReply(
+  strikes: number,
+  reason = "off_topic_messages",
+  modelSuggestion?: string
+): {
   reply: string;
   locked: boolean;
 } {
+  const messages = STRIKE_MESSAGES_BY_REASON[reason] || DEFAULT_STRIKE_MESSAGES;
   if (strikes >= 3) {
-    return { reply: LOCKED_REPLY, locked: true };
+    return { reply: messages.locked, locked: true };
   }
   if (strikes === 2) {
-    return { reply: WARNING_2_REPLY, locked: false };
+    return { reply: messages.warning2, locked: false };
   }
-  const cleanSuggestion = modelSuggestion?.trim();
-  if (cleanSuggestion && cleanSuggestion.length <= 220) {
-    return { reply: cleanSuggestion, locked: false };
+  if (reason === "off_topic_messages") {
+    const cleanSuggestion = modelSuggestion?.trim();
+    if (cleanSuggestion && cleanSuggestion.length <= 180) {
+      const hasWarning = /ban|warning/i.test(cleanSuggestion);
+      return {
+        reply: hasWarning
+          ? cleanSuggestion
+          : `${cleanSuggestion} Warning 1 of 2: continued off topic messages will ban your IP from AI chat.`,
+        locked: false,
+      };
+    }
   }
-  return { reply: WARNING_1_REPLY, locked: false };
+  return { reply: messages.warning1, locked: false };
 }
 
 interface LlmTarget {
@@ -303,7 +397,7 @@ export const handleHttpMessage = internalAction({
         reply:
           guard.reason === "max_messages_reached"
             ? MAX_MESSAGES_LOCKED_REPLY
-            : LOCKED_REPLY,
+            : (STRIKE_MESSAGES_BY_REASON[guard.reason || ""]?.locked || DEFAULT_STRIKE_MESSAGES.locked),
         extracted_fields: {},
         quick_replies: [],
         locked: true,
@@ -329,25 +423,16 @@ export const handleHttpMessage = internalAction({
       content: args.message.slice(0, 2000),
     });
 
-    // 2. Deterministic pre-filter for profanity, tracking probes, spam, gibberish, or prompt injections
+    // 2. Deterministic pre-filter for profanity, prohibited projects, sensitive info, tracking probes, spam, or prompt injections
     const abuseCheck = isObviousAbuseOrGibberish(args.message);
     if (abuseCheck.flagged) {
       const strikeResult = await ctx.runMutation(internal.guards.recordOffTopicStrike, {
         ip: args.ip,
         conversation_id: args.conversation_id,
         reason: abuseCheck.reason,
-        immediate_lock: abuseCheck.immediateLock,
       });
 
-      let outcome = buildStrikeReply(strikeResult.strikes);
-      if (abuseCheck.reason === "profanity_abuse") {
-        outcome = { reply: PROFANITY_LOCKED_REPLY, locked: true };
-      } else if (abuseCheck.reason === "tracking_probe") {
-        outcome = {
-          reply: strikeResult.locked ? TRACKING_LOCKED_REPLY : TRACKING_WARNING_REPLY,
-          locked: strikeResult.locked,
-        };
-      }
+      const outcome = buildStrikeReply(strikeResult.strikes, abuseCheck.reason);
 
       await ctx.runMutation(internal.leads.appendMessage, {
         conversation_id: args.conversation_id,
@@ -491,7 +576,7 @@ export const handleHttpMessage = internalAction({
         conversation_id: args.conversation_id,
         reason: "off_topic_messages",
       });
-      const outcome = buildStrikeReply(strikeResult.strikes, reply);
+      const outcome = buildStrikeReply(strikeResult.strikes, "off_topic_messages", reply);
 
       await ctx.runMutation(internal.leads.appendMessage, {
         conversation_id: args.conversation_id,
