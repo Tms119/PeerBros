@@ -94,6 +94,36 @@ export default function LeadDetailsModal({ lead, onClose }) {
                   </div>
                 </div>
               </div>
+
+              <div>
+                <h3 className="text-sm font-semibold text-white/40 uppercase tracking-wider mb-4">Visitor & Security</h3>
+                <div className="space-y-3 bg-white/5 p-4 rounded-xl border border-white/5">
+                  <div>
+                    <div className="text-xs text-white/50 mb-1">IP Address</div>
+                    <div className="text-white font-mono text-sm">{lead.visitor_ip || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-white/50 mb-1">Location</div>
+                    <div className="text-white text-sm">{lead.visitor_location || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-white/50 mb-1">Verified Email</div>
+                    <div className="text-white text-sm">{lead.verified_email || 'Not verified'}</div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-xs text-white/50 mb-1">Off-Topic Strikes</div>
+                      <div className="text-white text-sm">{lead.off_topic_strikes ?? 0} / 3</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-white/50 mb-1">Status</div>
+                      <div className={`text-sm font-medium ${lead.locked ? 'text-red-400' : 'text-emerald-400'}`}>
+                        {lead.locked ? `Locked (${lead.lock_reason || 'blocked'})` : 'Active'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Right Column: Transcript */}

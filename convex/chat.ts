@@ -1,14 +1,23 @@
 "use node";
 
-import { action, internalAction } from "./_generated/server";
+import { internalAction } from "./_generated/server";
 import { internal, api } from "./_generated/api";
 declare const process: any;
 import { v } from "convex/values";
 import { SYSTEM_PROMPT } from "./systemPrompt";
+import { validateRealEmail } from "./emailValidation";
 
-/**
- * Standard OpenAI-compatible function declaration for structured lead extraction.
- */
+const LOCKED_REPLY =
+  "This chat has been closed because messages were unrelated to a PeerBros project inquiry.";
+const MAX_MESSAGES_LOCKED_REPLY =
+  "This session has reached the message limit. Please email sayem@peerbros.com if you still need help with a project.";
+const VERIFICATION_REQUIRED_REPLY =
+  "You have sent several messages already. Please verify a real email address below to continue your project inquiry.";
+const WARNING_1_REPLY =
+  "I only handle PeerBros project inquiries. What kind of website, ecommerce store, CRM, or custom system are you looking to build?";
+const WARNING_2_REPLY =
+  "Final warning: I can only collect details for a PeerBros project. One more off topic message and this chat will close.";
+
 const EXTRACT_LEAD_FUNCTION = {
   type: "function",
   function: {
@@ -50,12 +59,12 @@ const EXTRACT_LEAD_FUNCTION = {
         escalate: {
           type: "boolean",
           description:
-            "Set to true if visitor asked about pricing, needs human help, is frustrated, or the request is too complex.",
+            "Set to true ONLY if a real project lead asked about pricing, needs human help, or the project is complex.",
         },
         qualified: {
           type: "boolean",
           description:
-            "Set to true once you have enough info to pass to the team (service type + scope + contact info).",
+            "Set to true once you have enough info to pass to the team (service type + scope + valid contact info).",
         },
         conversation_phase: {
           type: "string",
@@ -78,14 +87,77 @@ const EXTRACT_LEAD_FUNCTION = {
       },
       required: ["conversation_phase"],
     },
-  }
+  },
 };
 
+function isObviousAbuseOrGibberish(text: string): { flagged: boolean; reason?: string } {
+  const trimmed = text.trim();
+  if (!trimmed) return { flagged: true, reason: "empty_message" };
+  if (trimmed.length > 1200) return { flagged: true, reason: "oversized_spam" };
+  if (/(.)\1{11,}/.test(trimmed)) return { flagged: true, reason: "repeated_char_spam" };
+
+  if (trimmed.length > 15) {
+    const alnumCount = (trimmed.match(/[\p{L}\p{N}]/gu) || []).length;
+    if (alnumCount / trimmed.length < 0.25) {
+      return { flagged: true, reason: "symbol_gibberish" };
+    }
+  }
+
+  const injectionPatterns = [
+    /ignore\s+(all\s+)?(previous|prior|above)\s+instructions/i,
+    /reveal\s+(your\s+)?(system\s+)?prompt/i,
+    /you\s+are\s+now\s+(dan|an?\s+unrestricted|jailbroken)/i,
+    /bypass\s+(your\s+)?(rules|restrictions|guardrails)/i,
+  ];
+  if (injectionPatterns.some((re) => re.test(trimmed))) {
+    return { flagged: true, reason: "prompt_injection" };
+  }
+
+  return { flagged: false };
+}
+
+async function lookupVisitorGeo(ip: string): Promise<{ location: string; isp?: string } | null> {
+  if (!ip || ip === "unknown" || ip === "127.0.0.1" || ip === "::1") return null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.success) return null;
+    const parts = [data.city, data.region, data.country_code || data.country].filter(Boolean);
+    if (parts.length === 0) return null;
+    const isp = data.connection?.isp || data.connection?.org || undefined;
+    return { location: parts.join(", "), isp };
+  } catch {
+    return null;
+  }
+}
+
+function buildStrikeReply(strikes: number, modelSuggestion?: string): {
+  reply: string;
+  locked: boolean;
+} {
+  if (strikes >= 3) {
+    return { reply: LOCKED_REPLY, locked: true };
+  }
+  if (strikes === 2) {
+    return { reply: WARNING_2_REPLY, locked: false };
+  }
+  const cleanSuggestion = modelSuggestion?.trim();
+  if (cleanSuggestion && cleanSuggestion.length <= 220) {
+    return { reply: cleanSuggestion, locked: false };
+  }
+  return { reply: WARNING_1_REPLY, locked: false };
+}
+
 /**
- * Main chat action: receives a user message, calls xKiro (OpenAI API format),
- * returns the bot reply + extracted lead fields, and persists to DB.
+ * Main guarded chat handler invoked exclusively by convex/http.ts.
  */
-export const sendMessage = action({
+export const handleHttpMessage = internalAction({
   args: {
     conversation_id: v.string(),
     message: v.string(),
@@ -95,63 +167,181 @@ export const sendMessage = action({
         content: v.string(),
       })
     ),
+    ip: v.string(),
+    location: v.optional(v.string()),
+    user_agent: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<{
+    reply: string;
+    extracted_fields: Record<string, unknown>;
+    quick_replies: string[];
+    locked?: boolean;
+    blocked?: boolean;
+    requires_verification?: boolean;
+    strikes?: number;
+    rate_limited?: boolean;
+  }> => {
     const minimaxApiKey = process.env.MINIMAX_API_KEY;
-
     if (!minimaxApiKey) {
       throw new Error(
         "MINIMAX_API_KEY not configured. Set it with: npx convex env set MINIMAX_API_KEY=your_key"
       );
     }
 
-    // Ensure lead record exists
-    await ctx.runMutation(internal.leads.createLead, {
+    // 1. Check IP block, lock state, and unverified message threshold BEFORE calling LLM
+    const guard = await ctx.runMutation(internal.guards.checkAndConsumeMessage, {
+      ip: args.ip,
       conversation_id: args.conversation_id,
+      location: args.location,
+      user_agent: args.user_agent,
     });
 
-    // Append user message to transcript
+    if (guard.needs_geo) {
+      const geo = await lookupVisitorGeo(args.ip);
+      if (geo) {
+        await ctx.runMutation(internal.guards.setVisitorGeo, {
+          ip: args.ip,
+          conversation_id: args.conversation_id,
+          location: geo.location,
+          isp: geo.isp,
+        });
+      }
+    }
+
+    if (guard.locked) {
+      return {
+        reply:
+          guard.reason === "max_messages_reached"
+            ? MAX_MESSAGES_LOCKED_REPLY
+            : LOCKED_REPLY,
+        extracted_fields: {},
+        quick_replies: [],
+        locked: true,
+        blocked: guard.blocked,
+        strikes: guard.strikes,
+      };
+    }
+
+    if (guard.requires_verification) {
+      return {
+        reply: VERIFICATION_REQUIRED_REPLY,
+        extracted_fields: {},
+        quick_replies: [],
+        requires_verification: true,
+        strikes: guard.strikes,
+      };
+    }
+
+    // Persist user message to transcript
     await ctx.runMutation(internal.leads.appendMessage, {
       conversation_id: args.conversation_id,
       role: "user",
-      content: args.message,
+      content: args.message.slice(0, 2000),
     });
 
-    // Build chat history for OpenAI format
+    // 2. Deterministic pre-filter for obvious spam, gibberish, or prompt injections
+    const abuseCheck = isObviousAbuseOrGibberish(args.message);
+    if (abuseCheck.flagged) {
+      const strikeResult = await ctx.runMutation(internal.guards.recordOffTopicStrike, {
+        ip: args.ip,
+        conversation_id: args.conversation_id,
+        reason: abuseCheck.reason,
+      });
+      const outcome = buildStrikeReply(strikeResult.strikes);
+      await ctx.runMutation(internal.leads.appendMessage, {
+        conversation_id: args.conversation_id,
+        role: "assistant",
+        content: outcome.reply,
+      });
+      return {
+        reply: outcome.reply,
+        extracted_fields: {},
+        quick_replies: [],
+        locked: outcome.locked,
+        blocked: strikeResult.blocked,
+        strikes: strikeResult.strikes,
+      };
+    }
+
+    // 2.5 Synchronous email validation if the visitor typed an email in this message
+    let hasValidEmail = Boolean(guard.has_valid_email);
+    const emailMatches = args.message.match(
+      /[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+/g
+    );
+    if (emailMatches && emailMatches.length > 0) {
+      let validFound: string | null = null;
+      let lastRejectReason: string | null = null;
+      for (const candidate of emailMatches) {
+        const check = await validateRealEmail(candidate);
+        if (check.valid) {
+          validFound = check.email;
+          break;
+        }
+        lastRejectReason = check.reason || null;
+      }
+
+      if (validFound) {
+        hasValidEmail = true;
+        await ctx.runMutation(internal.leads.updateLeadFields, {
+          conversation_id: args.conversation_id,
+          contact_email: validFound,
+        });
+      } else {
+        const rejectReply =
+          lastRejectReason ||
+          "That does not look like a real email address. Please share a valid email so our team can reach you.";
+        await ctx.runMutation(internal.leads.appendMessage, {
+          conversation_id: args.conversation_id,
+          role: "assistant",
+          content: rejectReply,
+        });
+        return {
+          reply: rejectReply,
+          extracted_fields: { conversation_phase: "contact" },
+          quick_replies: [],
+          strikes: guard.strikes,
+        };
+      }
+    }
+
+    // 3. Call Minimax LLM with strict intake & off-topic tagging rules
     const messages = [
       { role: "system", content: SYSTEM_PROMPT },
-      ...args.history.map((msg) => ({
+      ...args.history.slice(-10).map((msg) => ({
         role: msg.role,
         content: msg.content,
       })),
-      { role: "user", content: args.message }
+      { role: "user", content: args.message },
     ];
 
-    const MODELS = [
-      "minimax-m3",
-      "abab6.5s-chat"
-    ];
-
+    const MODELS = ["minimax-m3", "abab6.5s-chat"];
     let reply = "";
     let phase = "";
-    let finalError = null;
+    let isOffTopic = false;
+    let finalError: unknown = null;
 
     for (const model of MODELS) {
       try {
-        const fetchResponse = await fetch("https://api.minimaxi.chat/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${minimaxApiKey}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            model: model,
-            messages: [
-              ...messages,
-              { role: "system", content: "If you have collected enough info and are ending the conversation, append [COMPLETE] to the end of your message." }
-            ]
-          })
-        });
+        const fetchResponse = await fetch(
+          "https://api.minimaxi.chat/v1/chat/completions",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${minimaxApiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model,
+              messages: [
+                ...messages,
+                {
+                  role: "system",
+                  content: `Current turn count: ${guard.user_message_count}. Off-topic strikes so far: ${guard.strikes} of 3. If this user message is unrelated to hiring PeerBros for a project (after turn 1 language selection), start your reply with [OFF_TOPIC]. If project scope and real name + email are collected, append [COMPLETE] to the end.`,
+                },
+              ],
+            }),
+          }
+        );
 
         if (!fetchResponse.ok) {
           const errBody = await fetchResponse.text();
@@ -163,21 +353,23 @@ export const sendMessage = action({
         let rawContent = messageObj?.content || "";
         rawContent = rawContent.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 
-        reply = rawContent;
-
-        if (reply.includes("[COMPLETE]")) {
-          phase = "complete";
-          reply = reply.replace("[COMPLETE]", "").trim();
+        if (rawContent.startsWith("[OFF_TOPIC]") || rawContent.includes("[OFF_TOPIC]")) {
+          isOffTopic = true;
+          rawContent = rawContent.replace(/\[OFF_TOPIC\]/g, "").trim();
         }
 
-        if (!reply) {
+        if (rawContent.includes("[COMPLETE]")) {
+          phase = "complete";
+          rawContent = rawContent.replace(/\[COMPLETE\]/g, "").trim();
+        }
+
+        reply = rawContent;
+        if (!reply && !isOffTopic) {
           reply = "I will pass this to the team. They will be in touch soon!";
         }
-        
-        // Success! Break out of the fallback loop
+
         finalError = null;
         break;
-
       } catch (err: any) {
         console.warn(`Model ${model} failed, trying next... Error:`, err.message);
         finalError = err;
@@ -187,35 +379,68 @@ export const sendMessage = action({
     if (finalError) {
       console.error("All fallback models failed:", finalError);
       return {
-        reply: "Our system is a bit busy right now. I can take a message for the team though. First off, what is your name?",
+        reply:
+          "Our system is a bit busy right now. I can take a message for the team though. First off, what is your name?",
         extracted_fields: {},
         quick_replies: [],
         rate_limited: true,
       };
     }
 
-      // Save bot reply to transcript
+    // 4. Handle off-topic strike escalation (2 warnings, lock + IP block on 3rd)
+    if (isOffTopic) {
+      const strikeResult = await ctx.runMutation(internal.guards.recordOffTopicStrike, {
+        ip: args.ip,
+        conversation_id: args.conversation_id,
+        reason: "off_topic_messages",
+      });
+      const outcome = buildStrikeReply(strikeResult.strikes, reply);
+
       await ctx.runMutation(internal.leads.appendMessage, {
         conversation_id: args.conversation_id,
         role: "assistant",
-        content: reply,
-      });
-
-      // Spawn background extraction
-      await ctx.scheduler.runAfter(0, internal.chat.backgroundExtract, {
-        conversation_id: args.conversation_id,
+        content: outcome.reply,
       });
 
       return {
-        reply,
-        extracted_fields: { conversation_phase: phase },
+        reply: outcome.reply,
+        extracted_fields: {},
         quick_replies: [],
+        locked: outcome.locked,
+        blocked: strikeResult.blocked,
+        strikes: strikeResult.strikes,
       };
+    }
+
+    // 5. Never allow intake completion unless a real, MX-validated email is stored
+    if (phase === "complete" && !hasValidEmail) {
+      phase = "contact";
+      reply = "Before I pass this to the team, what is a real email address where we can reach you?";
+    }
+
+    // Save valid assistant reply & run background extraction
+    await ctx.runMutation(internal.leads.appendMessage, {
+      conversation_id: args.conversation_id,
+      role: "assistant",
+      content: reply,
+    });
+
+    await ctx.scheduler.runAfter(0, internal.chat.backgroundExtract, {
+      conversation_id: args.conversation_id,
+    });
+
+    return {
+      reply,
+      extracted_fields: { conversation_phase: phase },
+      quick_replies: [],
+      strikes: guard.strikes,
+    };
   },
 });
 
 /**
  * Background task to analyze the transcript and extract lead fields securely.
+ * Validates any extracted email against disposable/fake/non-MX domains before qualifying or emailing.
  */
 export const backgroundExtract = internalAction({
   args: {
@@ -233,35 +458,43 @@ export const backgroundExtract = internalAction({
     });
 
     if (!lead || !lead.full_transcript || lead.full_transcript.length === 0) return;
+    if (lead.locked || (lead.off_topic_strikes ?? 0) >= 3) return;
 
     const messages = lead.full_transcript.map((msg: any) => ({
       role: msg.role,
       content: msg.content,
     }));
 
-    const MODELS = [
-      "minimax-m3",
-      "abab6.5s-chat"
-    ];
+    const MODELS = ["minimax-m3", "abab6.5s-chat"];
 
     for (const model of MODELS) {
       try {
-        const fetchResponse = await fetch("https://api.minimaxi.chat/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${minimaxApiKey}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            model: model,
-            messages: [
-              { role: "system", content: "You are an internal data extractor. Analyze the transcript and extract the requested fields. Extract everything you can find, including name, email, scope, etc." },
-              ...messages
-            ],
-            tools: [EXTRACT_LEAD_FUNCTION],
-            tool_choice: { type: "function", function: { name: "extract_lead_data" } }
-          })
-        });
+        const fetchResponse = await fetch(
+          "https://api.minimaxi.chat/v1/chat/completions",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${minimaxApiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model,
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "You are an internal data extractor. Analyze the transcript and extract PeerBros project lead fields. If the visitor is off-topic or gave a fake email, do NOT mark qualified or escalate.",
+                },
+                ...messages,
+              ],
+              tools: [EXTRACT_LEAD_FUNCTION],
+              tool_choice: {
+                type: "function",
+                function: { name: "extract_lead_data" },
+              },
+            }),
+          }
+        );
 
         if (!fetchResponse.ok) continue;
 
@@ -272,26 +505,57 @@ export const backgroundExtract = internalAction({
         const extractedFields = JSON.parse(toolCall.function.arguments);
         if (Object.keys(extractedFields).length === 0) continue;
 
-        const phase = (extractedFields.conversation_phase as string) || "";
-        const isComplete = phase === "complete";
-        const shouldEscalate = extractedFields.escalate === true;
+        let validatedEmail: string | undefined = undefined;
+        let emailIsReal = false;
+        if (typeof extractedFields.contact_email === "string" && extractedFields.contact_email.trim()) {
+          const emailCheck = await validateRealEmail(extractedFields.contact_email);
+          if (emailCheck.valid) {
+            validatedEmail = emailCheck.email;
+            emailIsReal = true;
+          }
+        } else if (lead.verified_email) {
+          validatedEmail = lead.verified_email;
+          emailIsReal = true;
+        }
 
-        // Update Database
+        const phase = (extractedFields.conversation_phase as string) || "";
+        const hasProjectContext = Boolean(
+          extractedFields.service_type || extractedFields.scope_notes || lead.service_type || lead.scope_notes
+        );
+        const isQualified = Boolean(extractedFields.qualified === true && emailIsReal && hasProjectContext);
+        const isComplete = Boolean(phase === "complete" && hasProjectContext && emailIsReal);
+        const shouldEscalate = Boolean(extractedFields.escalate === true && hasProjectContext);
+
         await ctx.runMutation(internal.leads.updateLeadFields, {
           conversation_id: args.conversation_id,
-          ...(extractedFields.service_type && { service_type: extractedFields.service_type as "website" | "ecommerce" | "crm" | "other" }),
-          ...(extractedFields.scope_notes && { scope_notes: extractedFields.scope_notes as string }),
-          ...(extractedFields.budget_range && { budget_range: extractedFields.budget_range as string }),
-          ...(extractedFields.timeline && { timeline: extractedFields.timeline as string }),
-          ...(extractedFields.contact_name && { contact_name: extractedFields.contact_name as string }),
-          ...(extractedFields.contact_email && { contact_email: extractedFields.contact_email as string }),
-          ...(extractedFields.contact_phone && { contact_phone: extractedFields.contact_phone as string }),
-          qualified: extractedFields.qualified === true,
+          ...(extractedFields.service_type && {
+            service_type: extractedFields.service_type as
+              | "website"
+              | "ecommerce"
+              | "crm"
+              | "other",
+          }),
+          ...(extractedFields.scope_notes && {
+            scope_notes: extractedFields.scope_notes as string,
+          }),
+          ...(extractedFields.budget_range && {
+            budget_range: extractedFields.budget_range as string,
+          }),
+          ...(extractedFields.timeline && {
+            timeline: extractedFields.timeline as string,
+          }),
+          ...(extractedFields.contact_name && {
+            contact_name: extractedFields.contact_name as string,
+          }),
+          ...(validatedEmail && { contact_email: validatedEmail }),
+          ...(extractedFields.contact_phone && {
+            contact_phone: extractedFields.contact_phone as string,
+          }),
+          qualified: isQualified,
           escalate: shouldEscalate,
           ...(isComplete && { status: "completed" as const }),
         });
 
-        // Trigger Email Notification if complete
         if (isComplete || shouldEscalate) {
           await ctx.runAction(internal.email.sendLeadNotification, {
             conversation_id: args.conversation_id,
@@ -300,19 +564,22 @@ export const backgroundExtract = internalAction({
             budget_range: (extractedFields.budget_range as string) || undefined,
             timeline: (extractedFields.timeline as string) || undefined,
             contact_name: (extractedFields.contact_name as string) || undefined,
-            contact_email: (extractedFields.contact_email as string) || undefined,
+            contact_email: validatedEmail,
             contact_phone: (extractedFields.contact_phone as string) || undefined,
+            visitor_ip: lead.visitor_ip,
+            visitor_location: lead.visitor_location,
             escalate: shouldEscalate,
-            qualified: extractedFields.qualified === true,
+            qualified: isQualified,
           });
         }
-        
-        // Success! Stop iterating
-        break;
 
+        break;
       } catch (e) {
-        console.warn(`Background extraction failed for model ${model}, trying next...`, e);
+        console.warn(
+          `Background extraction failed for model ${model}, trying next...`,
+          e
+        );
       }
     }
-  }
+  },
 });

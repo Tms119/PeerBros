@@ -1,12 +1,13 @@
 "use node";
 
 import { action } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { v } from "convex/values";
+import { validateRealEmail } from "./emailValidation";
 
 /**
  * Action to handle manual fallback form submissions when the AI is down or rate-limited.
- * Saves the lead data to Convex and fires an email notification.
+ * Validates email domain/MX and checks lock status before saving or emailing.
  */
 export const submitFallbackLead = action({
   args: {
@@ -18,37 +19,56 @@ export const submitFallbackLead = action({
   },
   handler: async (ctx, args): Promise<{ success: boolean; error?: string }> => {
     try {
-      // 1. Ensure the lead document exists for this conversation
+      const existingLead = await ctx.runQuery(api.leads.getByConversationId, {
+        conversation_id: args.conversation_id,
+      });
+
+      if (existingLead?.locked) {
+        return {
+          success: false,
+          error: "This session has been closed.",
+        };
+      }
+
+      const emailCheck = await validateRealEmail(args.email);
+      if (!emailCheck.valid) {
+        return {
+          success: false,
+          error: emailCheck.reason || "Please enter a real email address.",
+        };
+      }
+
       await ctx.runMutation(internal.leads.createLead, {
         conversation_id: args.conversation_id,
       });
 
-      // 2. Update the lead with the manually submitted form data
-      const serviceType = ["website", "ecommerce", "crm", "other"].includes(args.service_type) 
-        ? (args.service_type as "website" | "ecommerce" | "crm" | "other") 
+      const serviceType = ["website", "ecommerce", "crm", "other"].includes(args.service_type)
+        ? (args.service_type as "website" | "ecommerce" | "crm" | "other")
         : "other";
 
       await ctx.runMutation(internal.leads.updateLeadFields, {
         conversation_id: args.conversation_id,
-        contact_name: args.name,
-        contact_email: args.email,
+        contact_name: args.name.trim(),
+        contact_email: emailCheck.email,
         service_type: serviceType,
-        scope_notes: args.notes,
-        qualified: true, // Manual form submissions are considered qualified leads
+        scope_notes: args.notes.trim(),
+        qualified: true,
         status: "completed",
-        escalate: true, // Escalate so the team knows it requires manual follow-up
+        escalate: true,
       });
 
-      // 3. Trigger the email notification
       await ctx.runAction(internal.email.sendLeadNotification, {
         conversation_id: args.conversation_id,
-        contact_name: args.name,
-        contact_email: args.email,
+        contact_name: args.name.trim(),
+        contact_email: emailCheck.email,
         service_type: serviceType,
-        scope_notes: args.notes,
+        scope_notes: args.notes.trim(),
+        visitor_ip: existingLead?.visitor_ip,
+        visitor_location: existingLead?.visitor_location,
         escalate: true,
         qualified: true,
-        transcript_summary: "Lead submitted via the manual fallback form (Chatbot was rate-limited or encountered an error).",
+        transcript_summary:
+          "Lead submitted via the manual fallback form (Chatbot was rate-limited or encountered an error).",
       });
 
       return { success: true };

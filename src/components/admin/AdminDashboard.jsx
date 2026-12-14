@@ -62,6 +62,11 @@ export default function AdminDashboard() {
                     <td className="py-4 px-6">
                       <div className="font-medium text-white">{lead.contact_name || 'Anonymous'}</div>
                       <div className="text-sm text-white/50">{lead.contact_email || lead.contact_phone || 'No contact info'}</div>
+                      {(lead.visitor_ip || lead.visitor_location) && (
+                        <div className="text-xs text-white/40 mt-0.5">
+                          {[lead.visitor_ip, lead.visitor_location].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
                     </td>
                     <td className="py-4 px-6">
                       {lead.service_type ? (
@@ -75,10 +80,18 @@ export default function AdminDashboard() {
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-2">
                         {lead.status === 'completed' && <span className="w-2 h-2 rounded-full bg-green-500"></span>}
-                        {lead.status === 'open' && <span className="w-2 h-2 rounded-full bg-blue-500"></span>}
-                        <span className="text-sm capitalize text-white/80">{lead.status}</span>
+                        {lead.status === 'open' && !lead.locked && <span className="w-2 h-2 rounded-full bg-blue-500"></span>}
+                        {lead.locked && <span className="w-2 h-2 rounded-full bg-red-500"></span>}
+                        <span className="text-sm capitalize text-white/80">
+                          {lead.locked ? 'Locked' : lead.status}
+                        </span>
+                        {lead.verified_email && (
+                          <span className="text-xs bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded ml-1 font-medium">
+                            Verified
+                          </span>
+                        )}
                         {lead.escalate && (
-                          <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded ml-2 font-medium">
+                          <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded ml-1 font-medium">
                             Escalated
                           </span>
                         )}

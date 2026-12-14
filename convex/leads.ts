@@ -8,6 +8,9 @@ import { v } from "convex/values";
 export const createLead = internalMutation({
   args: {
     conversation_id: v.string(),
+    visitor_ip: v.optional(v.string()),
+    visitor_location: v.optional(v.string()),
+    user_agent: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const existing = await ctx.db
@@ -15,10 +18,25 @@ export const createLead = internalMutation({
       .withIndex("by_conversation_id", (q) => q.eq("conversation_id", args.conversation_id))
       .first();
 
-    if (existing) return existing._id;
+    if (existing) {
+      const patches: Record<string, unknown> = {};
+      if (args.visitor_ip && !existing.visitor_ip) patches.visitor_ip = args.visitor_ip;
+      if (args.visitor_location && !existing.visitor_location) patches.visitor_location = args.visitor_location;
+      if (args.user_agent && !existing.user_agent) patches.user_agent = args.user_agent;
+      if (Object.keys(patches).length > 0) {
+        await ctx.db.patch(existing._id, patches);
+      }
+      return existing._id;
+    }
 
     return await ctx.db.insert("leads", {
       conversation_id: args.conversation_id,
+      visitor_ip: args.visitor_ip,
+      visitor_location: args.visitor_location,
+      user_agent: args.user_agent,
+      off_topic_strikes: 0,
+      user_message_count: 0,
+      locked: false,
       qualified: false,
       escalate: false,
       status: "open",

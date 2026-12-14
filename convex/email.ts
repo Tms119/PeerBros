@@ -1,7 +1,9 @@
 "use node";
 
 import { internalAction } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { v } from "convex/values";
+import { validateRealEmail } from "./emailValidation";
 declare const process: any;
 
 /**
@@ -17,6 +19,8 @@ export const sendLeadNotification = internalAction({
     contact_name: v.optional(v.string()),
     contact_email: v.optional(v.string()),
     contact_phone: v.optional(v.string()),
+    visitor_ip: v.optional(v.string()),
+    visitor_location: v.optional(v.string()),
     escalate: v.boolean(),
     qualified: v.boolean(),
     transcript_summary: v.optional(v.string()),
@@ -83,6 +87,7 @@ export const sendLeadNotification = internalAction({
           <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #333;">
             <p style="color: #9ca3af; font-size: 12px; margin: 0;">
               Conversation ID: ${args.conversation_id}<br>
+              Visitor IP: ${args.visitor_ip || "unknown"}${args.visitor_location ? ` (${args.visitor_location})` : ""}<br>
               Status: ${args.qualified ? "Qualified" : "Unqualified"} · ${isEscalation ? "Escalated" : "Normal"}
             </p>
           </div>
@@ -185,6 +190,114 @@ export const sendAdminCredentialsEmail = internalAction({
       console.log(`Credentials email sent to ${args.email}`);
     } catch (error) {
       console.error("Failed to send credentials email:", error);
+    }
+  },
+});
+
+/**
+ * Validate a visitor's email (disposable check + MX lookup), generate a 6-digit OTP,
+ * and email it via Resend.
+ */
+export const sendVerificationOtp = internalAction({
+  args: {
+    ip: v.string(),
+    conversation_id: v.string(),
+    email: v.string(),
+  },
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ ok: boolean; error?: string; wait_seconds?: number }> => {
+    const emailCheck = await validateRealEmail(args.email);
+    if (!emailCheck.valid) {
+      return { ok: false, error: emailCheck.reason || "Invalid email address." };
+    }
+
+    const otpResult = await ctx.runMutation(internal.guards.createEmailOtp, {
+      ip: args.ip,
+      conversation_id: args.conversation_id,
+      email: emailCheck.email,
+    });
+
+    if (!otpResult.ok || !otpResult.code) {
+      if (otpResult.error === "blocked") {
+        return { ok: false, error: "This IP has been blocked from using chat." };
+      }
+      if (otpResult.error === "ip_otp_rate_limited") {
+        return {
+          ok: false,
+          error: "Too many verification requests. Please try again later.",
+        };
+      }
+      if (otpResult.error === "cooldown") {
+        return {
+          ok: false,
+          error: `Please wait ${otpResult.wait_seconds ?? 60}s before requesting another code.`,
+          wait_seconds: otpResult.wait_seconds,
+        };
+      }
+      return { ok: false, error: "Unable to create verification code." };
+    }
+
+    const resendApiKey = process.env.RESEND_API_KEY;
+    if (!resendApiKey) {
+      console.error("RESEND_API_KEY not configured — cannot send OTP email");
+      return {
+        ok: false,
+        error: "Email verification is temporarily unavailable. Please email sayem@peerbros.com.",
+      };
+    }
+
+    try {
+      const htmlBody = `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 20px;">
+          <div style="background: #0a0a0a; border-radius: 12px; padding: 28px; color: #f3f4f6; border: 1px solid #262626;">
+            <p style="color: #c0a080; font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; margin: 0 0 12px 0;">PeerBros Verification</p>
+            <h2 style="color: #ffffff; margin: 0 0 12px 0; font-size: 20px;">Your 6-digit chat verification code</h2>
+            <p style="color: #9ca3af; font-size: 14px; line-height: 1.6; margin: 0 0 20px 0;">
+              Enter this code in the PeerBros chat window to verify your email and continue your project inquiry. It expires in 10 minutes.
+            </p>
+            <div style="background: #141414; border: 1px solid #333; border-radius: 10px; padding: 16px; text-align: center; margin-bottom: 20px;">
+              <span style="font-family: monospace; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #c0a080;">${otpResult.code}</span>
+            </div>
+            <p style="color: #6b7280; font-size: 12px; margin: 0;">
+              If you did not request this code on peerbros.com, you can ignore this email.
+            </p>
+          </div>
+        </div>
+      `;
+
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: "PeerBros <noreply@peerbros.com>",
+          to: [emailCheck.email],
+          reply_to: "sayem@peerbros.com",
+          subject: `${otpResult.code} is your PeerBros verification code`,
+          html: htmlBody,
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        console.error("Resend OTP error:", response.status, errText);
+        return {
+          ok: false,
+          error: "Could not deliver code to that email address. Please check it and try again.",
+        };
+      }
+
+      return { ok: true };
+    } catch (error) {
+      console.error("Failed to send OTP email:", error);
+      return {
+        ok: false,
+        error: "Failed to send verification email. Please try again.",
+      };
     }
   },
 });
