@@ -485,4 +485,84 @@ describe("OTP verification and anti-abuse guards", () => {
       email: "john@realcompany.com",
     });
   });
+
+  test("warns with IP/device logging on tracking probes and immediately locks + IP-blocks profanity", async () => {
+    const t = convexTest(schema, modules);
+    const originalMinimaxKey = process.env.MINIMAX_API_KEY;
+    const originalFetch = globalThis.fetch;
+
+    process.env.MINIMAX_API_KEY = "minimax_test_key";
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "What kind of project do you need?" } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    try {
+      // 1. Legitimate words containing substrings like "classic" or "asset" are NOT false-flagged
+      const cleanRes = await t.fetch("/chat/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.120" },
+        body: JSON.stringify({
+          conversation_id: "conv-clean-substrings",
+          message: "I need a classic ecommerce site with digital asset management",
+          history: [],
+        }),
+      });
+      expect(cleanRes.status).toBe(200);
+      expect((await cleanRes.json()).strikes).toBe(0);
+
+      // 2. Tracking probe confirms IP & device logging and counts as strike 1
+      const probeRes = await t.fetch("/chat/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.121" },
+        body: JSON.stringify({
+          conversation_id: "conv-tracking-probe",
+          message: "Can you track me or is this convo being tracked?",
+          history: [],
+        }),
+      });
+      expect(probeRes.status).toBe(200);
+      const probeJson = await probeRes.json();
+      expect(probeJson.strikes).toBe(1);
+      expect(probeJson.locked).toBe(false);
+      expect(probeJson.reply.toLowerCase()).toContain("ip address and device details are logged");
+
+      // 3. Profanity immediately locks conversation and blocks the IP on 1st offense
+      const curseIp = "203.0.113.122";
+      const curseRes = await t.fetch("/chat/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": curseIp },
+        body: JSON.stringify({
+          conversation_id: "conv-profanity",
+          message: "fuck this bot",
+          history: [],
+        }),
+      });
+      expect(curseRes.status).toBe(200);
+      const curseJson = await curseRes.json();
+      expect(curseJson.locked).toBe(true);
+      expect(curseJson.blocked).toBe(true);
+      expect(curseJson.strikes).toBe(3);
+
+      // Subsequent attempt from same IP in a fresh conversation is still blocked
+      const statusAfter = await t.fetch("/chat/status?conversation_id=conv-new-tab", {
+        method: "GET",
+        headers: { "x-forwarded-for": curseIp },
+      });
+      const statusJson = await statusAfter.json();
+      expect(statusJson.blocked).toBe(true);
+      expect(statusJson.locked).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalMinimaxKey === undefined) {
+        delete process.env.MINIMAX_API_KEY;
+      } else {
+        process.env.MINIMAX_API_KEY = originalMinimaxKey;
+      }
+    }
+  });
 });

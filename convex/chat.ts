@@ -17,6 +17,12 @@ const WARNING_1_REPLY =
   "I only handle PeerBros project inquiries. What kind of website, ecommerce store, CRM, or custom system are you looking to build?";
 const WARNING_2_REPLY =
   "Final warning: I can only collect details for a PeerBros project. One more off topic message and this chat will close.";
+const PROFANITY_LOCKED_REPLY =
+  "Abusive language is not tolerated. Your IP address, location, and device details have been logged and this chat is now closed.";
+const TRACKING_WARNING_REPLY =
+  "Yes, your IP address and device details are logged so spammers can be found and acted against. Only PeerBros project inquiries are allowed here.";
+const TRACKING_LOCKED_REPLY =
+  "Yes, your IP address and device details have been logged so spammers can be found and acted against. This chat is now closed and your IP has been blocked.";
 
 const EXTRACT_LEAD_FUNCTION = {
   type: "function",
@@ -90,7 +96,11 @@ const EXTRACT_LEAD_FUNCTION = {
   },
 };
 
-function isObviousAbuseOrGibberish(text: string): { flagged: boolean; reason?: string } {
+function isObviousAbuseOrGibberish(text: string): {
+  flagged: boolean;
+  reason?: string;
+  immediateLock?: boolean;
+} {
   const trimmed = text.trim();
   if (!trimmed) return { flagged: true, reason: "empty_message" };
   if (trimmed.length > 1200) return { flagged: true, reason: "oversized_spam" };
@@ -101,6 +111,37 @@ function isObviousAbuseOrGibberish(text: string): { flagged: boolean; reason?: s
     if (alnumCount / trimmed.length < 0.25) {
       return { flagged: true, reason: "symbol_gibberish" };
     }
+  }
+
+  const profanityPatterns = [
+    /\bf+u+c+k+(?:ing|ed|er|ers|s)?\b/i,
+    /\bs+h+i+t+(?:ty|ting|s)?\b/i,
+    /\bb+i+t+c+h+(?:es|ing)?\b/i,
+    /\ba+s+s+h+o+l+e+s?\b/i,
+    /\bmotherf+u+c+k+\w*\b/i,
+    /\bc+u+n+t+s?\b/i,
+    /\bd+i+c+k+(?:head|s)?\b/i,
+    /\bp+u+s+s+y+\b/i,
+    /\bw+h+o+r+e+s?\b/i,
+    /\bs+l+u+t+s?\b/i,
+    /\bbastard+s?\b/i,
+    /\bstfu\b/i,
+    /\bgtfo\b/i,
+    /\b(?:fck|fuk|fk\s+u|fcuk)\b/i,
+    /\b(?:kys|kill\s+yourself)\b/i,
+  ];
+  if (profanityPatterns.some((re) => re.test(trimmed))) {
+    return { flagged: true, reason: "profanity_abuse", immediateLock: true };
+  }
+
+  const trackingProbePatterns = [
+    /\b(?:can|do|are)\s+(?:you|u|they|this)\s+(?:track|trace|log|monitor|spy|locate|find)\b/i,
+    /\b(?:is\s+this|are\s+(?:these|my)|this)\s+(?:convo|conversation|chat|session|messages?)\s+(?:being\s+)?(?:tracked|logged|monitored|recorded|traced)\b/i,
+    /\b(?:can\s+you|do\s+you)\s+(?:see|know|have|get|log)\s+my\s+(?:ip|location|device|address)\b/i,
+    /\bam\s+i\s+(?:being\s+)?(?:tracked|logged|monitored|traced)\b/i,
+  ];
+  if (trackingProbePatterns.some((re) => re.test(trimmed))) {
+    return { flagged: true, reason: "tracking_probe" };
   }
 
   const injectionPatterns = [
@@ -288,15 +329,26 @@ export const handleHttpMessage = internalAction({
       content: args.message.slice(0, 2000),
     });
 
-    // 2. Deterministic pre-filter for obvious spam, gibberish, or prompt injections
+    // 2. Deterministic pre-filter for profanity, tracking probes, spam, gibberish, or prompt injections
     const abuseCheck = isObviousAbuseOrGibberish(args.message);
     if (abuseCheck.flagged) {
       const strikeResult = await ctx.runMutation(internal.guards.recordOffTopicStrike, {
         ip: args.ip,
         conversation_id: args.conversation_id,
         reason: abuseCheck.reason,
+        immediate_lock: abuseCheck.immediateLock,
       });
-      const outcome = buildStrikeReply(strikeResult.strikes);
+
+      let outcome = buildStrikeReply(strikeResult.strikes);
+      if (abuseCheck.reason === "profanity_abuse") {
+        outcome = { reply: PROFANITY_LOCKED_REPLY, locked: true };
+      } else if (abuseCheck.reason === "tracking_probe") {
+        outcome = {
+          reply: strikeResult.locked ? TRACKING_LOCKED_REPLY : TRACKING_WARNING_REPLY,
+          locked: strikeResult.locked,
+        };
+      }
+
       await ctx.runMutation(internal.leads.appendMessage, {
         conversation_id: args.conversation_id,
         role: "assistant",

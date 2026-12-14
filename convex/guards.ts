@@ -301,6 +301,7 @@ export const recordOffTopicStrike = internalMutation({
     ip: v.string(),
     conversation_id: v.string(),
     reason: v.optional(v.string()),
+    immediate_lock: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
@@ -320,10 +321,14 @@ export const recordOffTopicStrike = internalMutation({
           .first()
       : null;
 
-    const nextLeadStrikes = (lead?.off_topic_strikes ?? 0) + 1;
-    const nextIpStrikes = (ipGuard?.off_topic_strikes ?? 0) + 1;
+    const nextLeadStrikes = args.immediate_lock
+      ? MAX_OFF_TOPIC_STRIKES
+      : (lead?.off_topic_strikes ?? 0) + 1;
+    const nextIpStrikes = args.immediate_lock
+      ? MAX_OFF_TOPIC_STRIKES
+      : (ipGuard?.off_topic_strikes ?? 0) + 1;
     const effectiveStrikes = Math.max(nextLeadStrikes, nextIpStrikes);
-    const shouldLock = effectiveStrikes >= MAX_OFF_TOPIC_STRIKES;
+    const shouldLock = Boolean(args.immediate_lock) || effectiveStrikes >= MAX_OFF_TOPIC_STRIKES;
 
     if (lead) {
       await ctx.db.patch(lead._id, {
